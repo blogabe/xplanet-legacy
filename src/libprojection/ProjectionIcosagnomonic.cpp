@@ -139,10 +139,11 @@ ProjectionIcosagnomonic::Polygon::contains(PointXY p) const {
     // http://geometryalgorithms.com/Archive/algorithm_0103/algorithm_0103.htm
     int wn = 0;
 
-    // loop through all edges of the polygon
-    for (PointList::const_iterator i = V.begin(); i != V.end(); i ++) {
-        PointList::const_iterator j = i;
-        j ++;
+    // V repeats its first point at the end, so each edge has two
+    // consecutive vertices. The closing point has no outgoing edge.
+    if (V.size() < 2) return false;
+    for (PointList::const_iterator i = V.begin(), j = i + 1;
+         j != V.end(); ++i, ++j) {
         
         if (i->y <= p.y) {         // start y <= P.y
             if (j->y > p.y)      // an upward crossing
