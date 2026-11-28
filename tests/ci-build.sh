@@ -33,6 +33,7 @@ case "$profile" in
             LDFLAGS="${LDFLAGS:-} -L$prefix/lib"
             PKG_CONFIG_PATH="$prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
         done
+        set -- "$@" --enable-desktop-layer
         export CPPFLAGS LDFLAGS PKG_CONFIG_PATH
         ;;
     *) printf '%s\n' "Unknown build profile: $profile" >&2; exit 2 ;;
@@ -54,6 +55,19 @@ if [ "$profile" = macos-cspice ]; then
     grep -Eq '^[[:space:]]+CSPICE_' features.txt
 fi
 make check
+
+if [ "$profile" != linux ]; then
+    grep -Fx "Frame pipe: 1" features.txt
+    make install
+    helper="$scratch/install/bin/xplanet-desktop"
+    renderer="$scratch/install/bin/xplanet"
+    test -x "$helper"
+    test -x "$renderer"
+    frame_dir=$(mktemp -d "$scratch/frame-check.XXXXXX")
+    "$helper" --check-frame 160x80 "$renderer" "$frame_dir" 1 10 1 -- \
+        -target earth -projection rectangular -date 20261125.120000 > frame-digest.txt
+    grep -Ex "[0-9a-f]{64}" frame-digest.txt
+fi
 
 if [ "$profile" = macos-cspice ]; then
     sh "$src/tests/check-cspice.sh" "$PWD/src/xplanet" "$src" "$(brew --prefix cspice)"
