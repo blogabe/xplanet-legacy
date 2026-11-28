@@ -21,15 +21,18 @@ xplanet -version
 
 The fully qualified formula name selects this tap instead of Homebrew's core
 formula. The tap builds the renderer from a packaged source archive, so
-Subversion is not needed. It currently installs the maintained `1.3.1.225`
-build. The 1.6.0 development work described here is not available through
-the tap.
+Subversion is not needed. The tap installs Xplanet 1.6.0 and the
+`xplanet-desktop` helper on macOS 13 or newer. For a managed desktop,
+use the [macOS setup and automation project](https://github.com/blogabe/Xplanet).
 
 ## What's new in 1.6.0
 
-AppKit is the default macOS wallpaper backend. It doesn't need Finder
-Automation permission, and the Finder backend remains available explicitly.
-Finite wallpaper runs now report a failed publish with a nonzero exit status.
+The managed macOS launcher uses the fileless desktop helper. It shows live
+frames without changing system wallpaper or staging a frame on disk.
+
+For standalone wallpaper setting, AppKit is the default and does not need
+Finder Automation permission. Finder remains available explicitly. Finite
+wallpaper runs report failed publication with a nonzero exit status.
 
 ## macOS wallpaper
 
