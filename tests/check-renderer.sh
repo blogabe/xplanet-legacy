@@ -163,6 +163,11 @@ render_map 20260320.120000 asymmetric.conf lambert.bmp \
 assert_rgb lambert.bmp 120  23 165 48 123
 assert_rgb lambert.bmp 200 137  74 43 174
 
+# Exercise the icosagnomonic polygon edge walk in sanitizer builds too.
+render_map 20260320.120000 asymmetric.conf icosagnomonic.bmp \
+    -projection icosagnomonic -longitude 0 -latitude 0
+[ "$(od -An -tx1 -N2 icosagnomonic.bmp | tr -d '[:space:]')" = 424d ]
+
 # No projection option: test the globe, centered on the 45°E texture band.
 # On its central meridian points above and below the equator must land in
 # opposite hemispheres. A 90%-radius disk leaves the corner as background.
