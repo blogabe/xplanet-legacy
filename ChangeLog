@@ -1,3 +1,12 @@
+Version 1.6.2
+	* Correct the icosagnomonic polygon edge walk.
+
+	* Cap extreme grid sampling and arc thickness.
+
+	* Reduce GIF canvas memory while preserving background and frame pixels.
+
+	* Test standalone AppKit and Finder failure, retries, and post-render hooks.
+
 Version 1.6.1
 	* Correct source sampling when a macOS desktop frame is clipped.
 
@@ -65,7 +74,7 @@ Version 1.2.1 (released 18 Apr 2009)
 	don't get cut off sharply.
 
 	* Reload satellite files in case TLE files are updated between
-	renderings.  Suggested by Lutz Mändle.
+	renderings.  Suggested by Lutz MÃ¤ndle.
 	
 	* Added Lambert Equal Area projection
 

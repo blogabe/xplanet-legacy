@@ -23,6 +23,15 @@ The fully qualified formula name selects this tap instead of Homebrew's core
 formula. The tap builds the renderer from a packaged source archive, so
 Subversion is not needed. Check the tap for the exact version it installs.
 
+## What's new in 1.6.2
+
+- Fix polygon edge traversal in the icosagnomonic projection.
+- Bound extreme grid sampling and arc widths without changing ordinary renders.
+- Use less memory for sparse GIFs and exact auxiliary-map reductions while
+  preserving the existing background and frame compositing.
+- Check AppKit and Finder wallpaper failure and retry behavior without
+  touching the desktop during tests.
+
 ## What's new in 1.6.1
 
 Clipped macOS desktop frames now sample the correct source pixels. Eligible
