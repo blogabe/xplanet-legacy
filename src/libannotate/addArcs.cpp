@@ -153,10 +153,9 @@ readArcFile(const char *line, Planet *planet,
             checkLocale(LC_NUMERIC, "");
             break;
         case THICKNESS:
-            sscanf(returnString, "%d", &thickness);
-            if (thickness < 1)
+            if (!readArcThickness(returnString, thickness))
             {
-                xpWarn("thickness must be positive.\n", 
+                xpWarn("thickness must be a positive integer.\n",
                        __FILE__, __LINE__);
                 syntaxError = true;
             }

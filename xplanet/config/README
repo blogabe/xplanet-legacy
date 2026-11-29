@@ -30,7 +30,8 @@ directory for more information.  The default is no arc files.
 
 arc_thickness
 Specify the default thickness for arcs.  This also applies to the
-planet's orbit.  This can be overridden in the arc file itself.
+planet's orbit. This can be overridden in the arc file itself. Stroke
+widths above 128 pixels are drawn at 128 pixels.
 
 bump_map
 Specify a bump map to use for relief shading.  This is assumed to be
@@ -88,14 +89,16 @@ grid2 options (see below).  The default is false.
 
 grid1
 Specify the spacing of grid lines. Grid lines are drawn with a
-90/grid1 degree spacing. The default value for grid1 is 6,
-corresponding to 15 degrees between major grid lines. 
+90/grid1 degree spacing. The largest value for grid1 is 90. The default
+is 6, corresponding to 15 degrees between major grid lines.
 
 grid2
 Specify the spacing of dots along grid lines.  Grid dots are drawn
 with a 90/(grid1 x grid2) degree spacing.  The default value for grid2
 is 15; combined with the default grid1 value of 6, this corresponds to
-placing grid dots on a one degree spacing.
+placing grid dots on a one degree spacing. Very large grid2 values are
+reduced to keep both grid sweeps within about 2.1 million samples per
+body. This reduces the density of dots without moving the grid lines.
 
 image
 Specify the image map to use.  The default is body.jpg

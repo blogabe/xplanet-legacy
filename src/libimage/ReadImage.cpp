@@ -12,8 +12,8 @@ extern "C"
              unsigned char **rgb);
 #ifdef HAVE_LIBGIF
     int
-    read_gif(const char *filename, int *width, int *height, 
-             unsigned char **rgb);
+    read_gif(const char *filename, int *width, int *height,
+             unsigned char **rgb, int targetWidth, int targetHeight);
 #endif
     
 #ifdef HAVE_LIBJPEG
@@ -67,7 +67,8 @@ ReadImage(const char *filename, int &width, int &height,
     else if (!strncmp("GIF8", buf, 4))
     {
 #ifdef HAVE_LIBGIF
-        success = read_gif(filename, &width, &height, &rgb_data);
+        success = read_gif(filename, &width, &height, &rgb_data,
+                           targetWidth, targetHeight);
 #else
         fprintf(stderr, 
                 "Sorry, this program was not compiled with GIF support\n");
