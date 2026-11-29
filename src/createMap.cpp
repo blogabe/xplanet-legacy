@@ -31,7 +31,7 @@ loadRGB(Image *&image, const unsigned char *&rgb, string &imageFile,
     if (foundFile) 
     {
         image = new Image;
-        foundFile = image->Read(imageFile.c_str());
+        foundFile = image->Read(imageFile.c_str(), imageWidth, imageHeight);
     }
     
     if (foundFile)

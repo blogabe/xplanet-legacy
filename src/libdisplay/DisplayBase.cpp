@@ -644,14 +644,15 @@ DisplayBase::PlaceImageOnRoot()
     const int xmax = (x + width_ > fullWidth_) ? fullWidth_ : x + width_;
     const int ymax = (y + height_ > fullHeight_) ? fullHeight_ : y + height_;
     
+    // Clipping restricts the destination, but does not move the source origin.
     for (int trueY = ymin; trueY < ymax; trueY++)
     {
         unsigned char *trueP = tmp + 3 * trueY * fullWidth_;
-        const int windowY = trueY - ymin;
+        const int windowY = trueY - y;
         unsigned char *windowP = rgb_data + 3 * windowY * width_;
         for (int trueX = xmin; trueX < xmax; trueX++)
         {
-            const int windowX = trueX - xmin;
+            const int windowX = trueX - x;
             memcpy(trueP + 3 * trueX, windowP + 3 * windowX, 3);
         }
     }

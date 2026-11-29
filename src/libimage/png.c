@@ -29,13 +29,64 @@
 struct png_input
 {
     png_bytepp rows;
+    png_bytep row;
     unsigned char *pixels;
     unsigned char *alpha;
 };
 
+static unsigned
+exact_gray_step(png_structp png, png_infop info, png_uint_32 w, png_uint_32 h,
+                int target_width, int target_height)
+{
+    if (target_width <= 0 || target_height <= 0 ||
+        png_get_color_type(png, info) != PNG_COLOR_TYPE_GRAY ||
+        png_get_bit_depth(png, info) != 8 ||
+        png_get_interlace_type(png, info) != PNG_INTERLACE_NONE ||
+        png_get_valid(png, info, PNG_INFO_tRNS))
+        return 0;
+
+    const unsigned tw = (unsigned) target_width, th = (unsigned) target_height;
+    const unsigned step = w / tw;
+    if (step < 2 || (step & (step - 1)) != 0 || w % tw || h % th || h / th != step)
+        return 0;
+    return step;
+}
+
+static int
+decode_exact_gray(png_structp png, png_infop info, struct png_input *input,
+                  png_uint_32 w, png_uint_32 h, unsigned step)
+{
+    const size_t reduced_area = (size_t) (w / step) * (h / step);
+    input->row = malloc(w);
+    input->pixels = malloc(3 * reduced_area);
+    if (input->row == NULL || input->pixels == NULL) return 0;
+    png_read_update_info(png, info);
+    if (png_get_rowbytes(png, info) != w) return 0;
+
+    // Image::Resize uses bilinear sampling at (x/scale_x, y/scale_y).
+    // Equal power-of-two reductions land on exactly representable source pixel
+    // centers, so these RGB samples are identical. Do not skip decoding unused
+    // rows or the end of the stream: malformed maps still have to fail.
+    unsigned char *output = input->pixels;
+    for (png_uint_32 y = 0; y < h; ++y)
+    {
+        png_read_row(png, input->row, NULL);
+        if (y % step) continue;
+        for (png_uint_32 x = 0; x < w; x += step)
+        {
+            const unsigned char gray = input->row[x];
+            *output++ = gray;
+            *output++ = gray;
+            *output++ = gray;
+        }
+    }
+    png_read_end(png, NULL);
+    return 1;
+}
+
 static int
 decode_png(FILE *file, png_structp png, png_infop info, struct png_input *input,
-           int *width, int *height)
+           int *width, int *height, int target_width, int target_height)
 {
     if (setjmp(png_jmpbuf(png))) return 0;
 
@@ -45,6 +96,14 @@ decode_png(FILE *file, png_structp png, png_infop info, struct png_input *input,
     const png_uint_32 h = png_get_image_height(png, info);
     size_t area;
     if (!image_read_area(w, h, 5, "PNG", &area)) return 0;
+    const unsigned step = exact_gray_step(png, info, w, h, target_width, target_height);
+    if (step)
+    {
+        if (!decode_exact_gray(png, info, input, w, h, step)) return 0;
+        *width = target_width;
+        *height = target_height;
+        return 1;
+    }
 
     png_set_expand(png);
     png_set_strip_16(png);
@@ -83,18 +142,20 @@ decode_png(FILE *file, png_structp png, png_infop info, struct png_input *input,
 
 int
 read_png(const char *filename, int *width, int *height, unsigned char **rgb,
-         unsigned char **alpha)
+         unsigned char **alpha, int target_width, int target_height)
 {
     FILE *file = fopen(filename, "rb");
     if (file == NULL) return 0;
-    struct png_input input = { NULL, NULL, NULL };
+    struct png_input input = { 0 };
     png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     png_infop info = png == NULL ? NULL : png_create_info_struct(png);
-    const int ok = info != NULL && decode_png(file, png, info, &input, width, height);
+    const int ok = info != NULL && decode_png(file, png, info, &input, width, height,
+                                              target_width, target_height);
 
     if (png != NULL) png_destroy_read_struct(&png, &info, NULL);
     fclose(file);
     free(input.rows);
+    free(input.row);
     if (ok)
     {
         *rgb = input.pixels;

@@ -9,7 +9,8 @@ using namespace std;
 
 extern bool 
 ReadImage(const char *filename, int &width, int &height, 
-          unsigned char *&rgb_data, unsigned char *&png_alpha);
+          unsigned char *&rgb_data, unsigned char *&png_alpha,
+          int targetWidth, int targetHeight);
 
 extern bool 
 WriteImage(const char *filename, const int width, const int height, 
@@ -47,13 +48,13 @@ Image::~Image()
 }
 
 bool
-Image::Read(const char *filename)
+Image::Read(const char *filename, int targetWidth, int targetHeight)
 {
     if (filename == NULL) return false;
 
     int width = 0, height = 0;
     unsigned char *rgb = NULL, *alpha = NULL;
-    if (!ReadImage(filename, width, height, rgb, alpha))
+    if (!ReadImage(filename, width, height, rgb, alpha, targetWidth, targetHeight))
     {
         free(rgb);
         free(alpha);

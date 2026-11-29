@@ -33,7 +33,7 @@ output, observer-file animation, or renderer-managed hibernation.
 
 ## What the prototype proved
 
-A logged-in macOS guest displayed new Xplanet frames without adding gallery entries or changing the wallpaper caches. The live image remained visible in Mission Control on the active Space. The underlying wallpaper returned when the test ended. This does not establish behavior on other Spaces, at lock or login, or with multiple displays.
+A logged-in macOS guest displayed new Xplanet frames without adding gallery entries or changing the wallpaper caches. The live image remained visible in Mission Control on the active Space. The underlying wallpaper returned when the test ended. In a separate observation, a newly created Space initially showed the macOS wallpaper and displayed Xplanet after a refresh while that Space was active. This does not establish refresh behavior for other Spaces, at lock or login, or with multiple displays.
 
 The original staged-file prototype recovered from failed and corrupt renders, but a slow render stalled refreshes. If the renderer exited successfully without writing a file, a pre-existing staging image could be displayed. A hard kill during handoff could also leave a temporary file. The new fileless handoff addresses these staging-specific failure modes; it does not establish compatibility across desktop lifecycle transitions.
 
@@ -50,4 +50,11 @@ The original staged-file prototype recovered from failed and corrupt renders, bu
 3. Independently verify no new gallery, PNG or BMP growth over many real refreshes, bounded renderer/desktop-layer memory, and sensible behavior in headless or SSH sessions. Run with representative dimensions and actual release configuration; a small fixture or VM alone is not enough for every claim.
 4. Keep the manual cleanup as separate recovery for existing installations. Do not use routine resets, private preference rewrites, or silent fallback to a setter to make the desktop-layer test pass. If desktop behavior is unacceptable, keep file output and explicit wallpaper-setting choices, and leave the proactive storage problem open rather than imply it is solved.
 
-See the `-wallpaper_backend` section of the [Xplanet manual](../xplanet.1) for the currently implemented choices. The desktop layer is enabled separately by the launcher; returning to the default setting and restarting restores the existing wallpaper setter.
+See the `-wallpaper_backend` section of the [Xplanet manual](../xplanet.1) for
+the standalone setters. The compatible launcher uses the desktop layer for
+managed starts and restarts; it does not switch back to a wallpaper setter.
+To use a setter intentionally, stop the managed desktop and invoke the
+standalone renderer with `-wallpaper_backend appkit` or
+`-wallpaper_backend finder`. See the launcher's
+[desktop guide](https://github.com/blogabe/Xplanet/blob/main/docs/management.md#fileless-desktop)
+for the distinction and cache implications.
