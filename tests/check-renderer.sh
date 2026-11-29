@@ -163,6 +163,11 @@ render_map 20260320.120000 asymmetric.conf lambert.bmp \
 assert_rgb lambert.bmp 120  23 165 48 123
 assert_rgb lambert.bmp 200 137  74 43 174
 
+# Exercise the icosagnomonic polygon edge walk in sanitizer builds too.
+render_map 20260320.120000 asymmetric.conf icosagnomonic.bmp \
+    -projection icosagnomonic -longitude 0 -latitude 0
+[ "$(od -An -tx1 -N2 icosagnomonic.bmp | tr -d '[:space:]')" = 424d ]
+
 # No projection option: test the globe, centered on the 45°E texture band.
 # On its central meridian points above and below the equator must land in
 # opposite hemispheres. A 90%-radius disk leaves the corner as background.
@@ -442,6 +447,57 @@ for variant in integer decimal fraction tiny-fraction overflow underflow junk; d
     cmp integer-integer.png "integer-$variant.png"
 done
 printf '%s\n' 'CLI, configuration and origin input checks passed'
+
+# grid1=90 keeps the normal grid2=15 untouched, but the sampling budget
+# permits only 16 for this grid1. Exercise projection and globe rendering.
+printf '[earth]\nmap=none\n' > no-grid.conf
+for density in 16 1000; do
+    printf '[earth]\nmap=none\ngrid=true\ngrid1=90\ngrid2=%s\n' "$density" > "dense-grid-$density.conf"
+done
+for mode in rectangular globe; do
+    set --
+    if [ "$mode" = rectangular ]; then set -- -projection rectangular; fi
+    for variant in no-grid dense-grid-16 dense-grid-1000; do
+        render_map 20261125.120000 "$variant.conf" "$variant-$mode.png" "$@"
+    done
+    cmp "dense-grid-16-$mode.png" "dense-grid-1000-$mode.png"
+    if cmp -s "no-grid-$mode.png" "dense-grid-16-$mode.png"; then
+        echo "Grid fixture did not affect the $mode image" >&2
+        exit 1
+    fi
+done
+
+# Check the config default and file override independently. The fourth
+# case also exercises overflow-safe parsing beyond the range of long.
+for variant in 1 128 129 override; do
+    thickness=$variant
+    if [ "$variant" = override ]; then
+        thickness=1
+        printf '0 -65 0 65 spacing=3 thickness=9999999999999999999999\n' > bound.arc
+    else
+        printf '0 -65 0 65 spacing=3\n' > bound.arc
+    fi
+    printf '[earth]\nmap=none\narc_file=%s/bound.arc\narc_thickness=%s\n' "$PWD" "$thickness" > bound.conf
+    render -config bound.conf -num_times 1 -output "arc-$variant.png"
+done
+cmp arc-128.png arc-129.png
+cmp arc-128.png arc-override.png
+if cmp -s arc-1.png arc-128.png; then
+    echo 'Arc width fixture did not affect the image' >&2
+    exit 1
+fi
+
+# The command-line default for non-planet arcs follows the same bound.
+for thickness in 1 128 9999999999999999999999; do
+    render_map 20261125.120000 no-grid.conf "sky-$thickness.png" \
+        -fov 120 -arc_file constellations -arc_thickness "$thickness"
+done
+cmp sky-128.png sky-9999999999999999999999.png
+if cmp -s sky-1.png sky-128.png; then
+    echo 'Command-line arc width fixture did not affect the image' >&2
+    exit 1
+fi
+printf '%s\n' 'Grid sampling and arc width bounds passed'
 
 "$binary" --version > long-option.log
 grep -F 'TLE catalog IDs: Alpha-5' long-option.log >/dev/null

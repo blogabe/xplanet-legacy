@@ -1,7 +1,21 @@
-Version 1.6.0 (released 28 Nov 2026)
-	* Ship the optional fileless macOS desktop helper for managed
-	  desktops. It receives rendered frames over a pipe without
-	  setting system wallpaper.
+Version 1.6.2
+	* Correct the icosagnomonic polygon edge walk.
+
+	* Cap extreme grid sampling and arc thickness.
+
+	* Reduce GIF canvas memory while preserving background and frame pixels.
+
+	* Test standalone AppKit and Finder failure, retries, and post-render hooks.
+
+Version 1.6.1
+	* Correct source sampling when a macOS desktop frame is clipped.
+
+	* Reduce memory for eligible secondary grayscale PNG maps without
+	  changing rendered pixels.
+
+Version 1.6.0
+	* Ship the fileless macOS desktop helper for managed desktops.
+	  It displays live frames without changing the system wallpaper.
 
 	* Default to the AppKit wallpaper backend on macOS. Keep Finder
 	  available for explicit rollback and reject fork-without-exec
@@ -13,7 +27,7 @@ Version 1.5.0 (changes shipped in 1.6.0)
 
 	* Add a read-only scene and configuration check with JSON output.
 
-Version 1.4.0 (released 28 Nov 2026)
+Version 1.4.0
 	* Add Alpha-5 catalog IDs for compatible satellite element files.
 
 	* On macOS, wait for Finder's reply before reporting wallpaper

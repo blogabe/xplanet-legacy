@@ -31,24 +31,44 @@
 
 #include "ImageReadLimits.h"
 
+/* Equal power-of-two reductions are exactly pixel-center samples of
+ * Image::Resize. All other readers still receive a full logical screen. */
+static int
+exact_gif_step(int w, int h, int target_width, int target_height)
+{
+    if (target_width <= 0 || target_height <= 0) return 1;
+    const int step = w / target_width;
+    if (step < 2 || (step & (step - 1)) != 0 ||
+        w % target_width || h % target_height || h / target_height != step)
+        return 1;
+    return step;
+}
+
 static int
 read_gif_row(GifFileType *gif, const ColorMapObject *map,
-             GifPixelType *row, unsigned char *output, int width)
+             GifPixelType *row, unsigned char *output, int width,
+             int first, int step)
 {
     if (DGifGetLine(gif, row, width) == GIF_ERROR) return 0;
-    for (int x = 0; x < width; ++x)
-    {
-        if (row[x] >= map->ColorCount) return 0;
-        const GifColorType *color = map->Colors + row[x];
-        output[3*x] = color->Red;
-        output[3*x + 1] = color->Green;
-        output[3*x + 2] = color->Blue;
-    }
+    /* Skipped rows and samples still have to pass palette validation. */
+    if (step > 1)
+        for (int x = 0; x < width; ++x)
+            if (row[x] >= map->ColorCount) return 0;
+    if (output != NULL)
+        for (int x = first; x < width; x += step)
+        {
+            if (row[x] >= map->ColorCount) return 0;
+            const GifColorType *color = map->Colors + row[x];
+            *output++ = color->Red;
+            *output++ = color->Green;
+            *output++ = color->Blue;
+        }
     return 1;
 }
 
 int
-read_gif(const char *filename, int *width, int *height, unsigned char **rgb)
+read_gif(const char *filename, int *width, int *height, unsigned char **rgb,
+         int target_width, int target_height)
 {
 #if GIFLIB_MAJOR >= 5
     GifFileType *gif = DGifOpenFileName(filename, NULL);
@@ -63,6 +83,9 @@ read_gif(const char *filename, int *width, int *height, unsigned char **rgb)
     GifPixelType *row = NULL;
     int found_image = 0, ok = 0;
     if (!image_read_area(w, h, 3, "GIF", &area)) goto cleanup;
+    const int step = exact_gif_step(w, h, target_width, target_height);
+    const int output_w = w / step, output_h = h / step;
+    if (step > 1) area = (size_t) output_w * output_h;
     const ColorMapObject *global = gif->SColorMap;
 
     GifRecordType record;
@@ -97,25 +120,34 @@ read_gif(const char *filename, int *width, int *height, unsigned char **rgb)
                     && (frame->Width != w || frame->Height != h))
                 {
                     const GifColorType bg = global->Colors[bg_index];
-                    for (size_t i = 0; i < area; ++i)
-                    {
-                        pixels[3*i] = bg.Red;
-                        pixels[3*i + 1] = bg.Green;
-                        pixels[3*i + 2] = bg.Blue;
-                    }
+                    /* Do not touch the untouched canvas when its color
+                     * is already supplied by the zeroed allocation. */
+                    if (bg.Red || bg.Green || bg.Blue)
+                        for (size_t i = 0; i < area; ++i)
+                        {
+                            pixels[3*i] = bg.Red;
+                            pixels[3*i + 1] = bg.Green;
+                            pixels[3*i + 2] = bg.Blue;
+                        }
                 }
             }
 
+            /* Align to the logical screen, not the frame's own origin. */
+            const int sample_x = (frame->Left + step - 1) / step;
+            const int first = sample_x * step - frame->Left;
             const int offsets[] = { 0, 4, 2, 1 };
             const int jumps[] = { 8, 8, 4, 2 };
             const int passes = frame->Interlace ? 4 : 1;
             for (int pass = 0; pass < passes; ++pass)
             {
-                const int step = frame->Interlace ? jumps[pass] : 1;
-                for (int y = offsets[pass]; y < frame->Height; y += step)
+                const int jump = frame->Interlace ? jumps[pass] : 1;
+                for (int y = offsets[pass]; y < frame->Height; y += jump)
                 {
-                    unsigned char *out = pixels + 3 * ((frame->Top + y) * w + frame->Left);
-                    if (!read_gif_row(gif, map, row, out, frame->Width))
+                    const int screen_y = frame->Top + y;
+                    unsigned char *out = NULL;
+                    if (screen_y % step == 0 && first < frame->Width)
+                        out = pixels + 3 * ((size_t) (screen_y / step) * output_w + sample_x);
+                    if (!read_gif_row(gif, map, row, out, frame->Width, first, step))
                         goto cleanup;
                 }
             }
@@ -142,8 +174,8 @@ cleanup:
     free(row);
     if (ok)
     {
-        *width = w;
-        *height = h;
+        *width = output_w;
+        *height = output_h;
         *rgb = pixels;
     }
     else free(pixels);

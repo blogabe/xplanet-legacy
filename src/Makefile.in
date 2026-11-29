@@ -839,7 +839,9 @@ distdir-am: $(DISTFILES)
 	      || exit 1; \
 	  fi; \
 	done
+@HAVE_AQUA_FALSE@check-local:
 check-am: all-am
+	$(MAKE) $(AM_MAKEFLAGS) check-local
 check: check-recursive
 all-am: Makefile $(PROGRAMS) $(SCRIPTS)
 installdirs: installdirs-recursive
@@ -1002,23 +1004,23 @@ ps-am:
 
 uninstall-am: uninstall-binPROGRAMS uninstall-nodist_binSCRIPTS
 
-.MAKE: $(am__recursive_targets) install-am install-strip
+.MAKE: $(am__recursive_targets) check-am install-am install-strip
 
 .PHONY: $(am__recursive_targets) CTAGS GTAGS TAGS all all-am \
-	am--depfiles check check-am clean clean-binPROGRAMS \
-	clean-generic clean-local cscopelist-am ctags ctags-am \
-	distclean distclean-compile distclean-generic distclean-tags \
-	distdir dvi dvi-am html html-am info info-am install \
-	install-am install-binPROGRAMS install-data install-data-am \
-	install-dvi install-dvi-am install-exec install-exec-am \
-	install-html install-html-am install-info install-info-am \
-	install-man install-nodist_binSCRIPTS install-pdf \
-	install-pdf-am install-ps install-ps-am install-strip \
-	installcheck installcheck-am installdirs installdirs-am \
-	maintainer-clean maintainer-clean-generic mostlyclean \
-	mostlyclean-compile mostlyclean-generic pdf pdf-am ps ps-am \
-	tags tags-am uninstall uninstall-am uninstall-binPROGRAMS \
-	uninstall-nodist_binSCRIPTS
+	am--depfiles check check-am check-local clean \
+	clean-binPROGRAMS clean-generic clean-local cscopelist-am \
+	ctags ctags-am distclean distclean-compile distclean-generic \
+	distclean-tags distdir dvi dvi-am html html-am info info-am \
+	install install-am install-binPROGRAMS install-data \
+	install-data-am install-dvi install-dvi-am install-exec \
+	install-exec-am install-html install-html-am install-info \
+	install-info-am install-man install-nodist_binSCRIPTS \
+	install-pdf install-pdf-am install-ps install-ps-am \
+	install-strip installcheck installcheck-am installdirs \
+	installdirs-am maintainer-clean maintainer-clean-generic \
+	mostlyclean mostlyclean-compile mostlyclean-generic pdf pdf-am \
+	ps ps-am tags tags-am uninstall uninstall-am \
+	uninstall-binPROGRAMS uninstall-nodist_binSCRIPTS
 
 .PRECIOUS: Makefile
 
@@ -1026,6 +1028,17 @@ uninstall-am: uninstall-binPROGRAMS uninstall-nodist_binSCRIPTS
 @HAVE_DESKTOP_LAYER_TRUE@	rm -rf .swift-module-cache
 @HAVE_DESKTOP_LAYER_TRUE@xplanet-desktop: $(srcdir)/XplanetDesktop.swift Makefile
 @HAVE_DESKTOP_LAYER_TRUE@	"$(SWIFTC)" -target "$(SWIFT_TARGET)" $(SWIFTFLAGS) -module-cache-path .swift-module-cache -O "$(srcdir)/XplanetDesktop.swift" -o "$@"
+
+# Link a test-only renderer; the stub object resolves platform calls before
+# libdisplay can pull in its real wallpaper setters.
+@HAVE_AQUA_TRUE@check-local:
+@HAVE_AQUA_TRUE@	@set -e; \
+@HAVE_AQUA_TRUE@	  tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/xplanet-wallpaper-test.XXXXXX"); \
+@HAVE_AQUA_TRUE@	  trap 'rm -rf -- "$$tmp"' EXIT; \
+@HAVE_AQUA_TRUE@	  trap 'exit 1' HUP INT TERM; \
+@HAVE_AQUA_TRUE@	  $(CXXCOMPILE) -c "$(abs_top_srcdir)/tests/wallpaper_stub.cpp" -o "$$tmp/wallpaper-stub.o"; \
+@HAVE_AQUA_TRUE@	  $(CXXLINK) -o "$$tmp/renderer" $(xplanet_OBJECTS) "$$tmp/wallpaper-stub.o" $(xplanet_LDADD) $(LIBS); \
+@HAVE_AQUA_TRUE@	  $(SHELL) "$(abs_top_srcdir)/tests/check-wallpaper.sh" "$$tmp/renderer" "$(abs_top_srcdir)/xplanet"
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

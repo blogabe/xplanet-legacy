@@ -21,18 +21,32 @@ xplanet -version
 
 The fully qualified formula name selects this tap instead of Homebrew's core
 formula. The tap builds the renderer from a packaged source archive, so
-Subversion is not needed. The tap installs Xplanet 1.6.0 and the
-`xplanet-desktop` helper on macOS 13 or newer. For a managed desktop,
-use the [macOS setup and automation project](https://github.com/blogabe/Xplanet).
+Subversion is not needed. Check the tap for the exact version it installs.
+The macOS tap requires macOS 13 or later and installs the `xplanet-desktop`
+helper alongside the renderer. For a managed desktop, use the
+[Xplanet for macOS launcher](https://github.com/blogabe/Xplanet).
+
+## What's new in 1.6.2
+
+- Fix polygon edge traversal in the icosagnomonic projection.
+- Bound extreme grid sampling and arc widths without changing ordinary renders.
+- Use less memory for sparse GIFs and exact auxiliary-map reductions while
+  preserving the existing background and frame compositing.
+- Check AppKit and Finder wallpaper failure and retry behavior without
+  touching the desktop during tests.
+
+## What's new in 1.6.1
+
+Clipped macOS desktop frames now sample the correct source pixels. Eligible
+secondary grayscale PNG maps use less memory when downsampled, without changing
+rendered pixels. Other map formats and ineligible PNGs keep the existing decoding
+path.
 
 ## What's new in 1.6.0
 
-The managed macOS launcher uses the fileless desktop helper. It shows live
-frames without changing system wallpaper or staging a frame on disk.
-
-For standalone wallpaper setting, AppKit is the default and does not need
-Finder Automation permission. Finder remains available explicitly. Finite
-wallpaper runs report failed publication with a nonzero exit status.
+AppKit is the default macOS wallpaper backend. It doesn't need Finder
+Automation permission, and the Finder backend remains available explicitly.
+Finite wallpaper runs now report a failed publish with a nonzero exit status.
 
 ## macOS wallpaper
 

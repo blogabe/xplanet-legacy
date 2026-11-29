@@ -40,9 +40,17 @@ The automated checks cover the fork guard without touching the desktop:
 AppKit wallpaper rejects `-fork`, but an AppKit-configured `-fork -output` run
 still produces identical pixels. The legacy `-wa` spelling also renders.
 
+With Aqua, PNG and JPEG enabled, a temporary renderer links test stubs
+instead of the real AppKit and Finder setters. It exercises standalone
+wallpaper staging and the real render loop: finite runs report failure
+and retain their diagnostic PNG without running the post-render hook;
+continuous runs retry, clean the retained image on success and run the
+hook once after that success. The test never connects to a desktop.
+
 On builds advertising `Frame pipe: 1`, `make check` also exercises the
 actual helper's reader with no GUI: equivalent full-canvas PNGs, legacy
-geometry offsets, separated diagnostics, no file output, and rejection of
+geometry offsets and pixel-level clipping, separated diagnostics, no file
+output, and rejection of
 empty, invalid, failed, oversized and timed-out frames. This does not
 exercise the WindowServer, login lifecycle or visible presentation.
 

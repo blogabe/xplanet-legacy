@@ -46,6 +46,21 @@ for f in "$scratch/top-left.png" "$scratch/bottom-right.png"; do
 done
 [ -z "$(ls -A)" ]
 
+# -90-55 against 160x80 right/bottom-aligns the 80x40 sub-image to
+# x=-10, y=-15. The first visible source pixel is therefore (10,15).
+# Compare decoded pixels from the asymmetric Earth scene, not PNG hashes.
+"$renderer" --frame-pipe 80x40 "$@" -starfreq 0 > "$scratch/sub-image.png"
+"$renderer" --frame-pipe 160x80 "$@" -starfreq 0 -geometry 80x40-90-55 > "$scratch/clipped.png"
+# Sample the visible interior with strictly positive crop offsets: sips
+# uses automatic centering for a zero offset.
+sips -s format bmp -c 24 69 --cropOffset 16 11 "$scratch/sub-image.png" --out "$scratch/expected-crop.bmp" > /dev/null
+sips -s format bmp -c 24 69 --cropOffset 1 1 "$scratch/clipped.png" --out "$scratch/actual-crop.bmp" > /dev/null
+if ! cmp -s "$scratch/expected-crop.bmp" "$scratch/actual-crop.bmp"; then
+    echo 'negative geometry clipping changed the visible source pixels' >&2
+    exit 1
+fi
+[ -z "$(ls -A)" ]
+
 # Streaming cannot also write files, spawn delegated work or redirect wallpaper.
 for option in '-output=not-created.png' '-geometry=99999x99999' '-num_times=2'               '-prev_command=touch not-created' '-save_desktop_file' '-timewarp=2' '-fork'; do
     if "$renderer" --frame-pipe 160x80 "$@" "$option" > "$scratch/none" 2> "$scratch/rejection"; then
