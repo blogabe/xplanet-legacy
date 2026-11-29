@@ -42,7 +42,8 @@ still produces identical pixels. The legacy `-wa` spelling also renders.
 
 On builds advertising `Frame pipe: 1`, `make check` also exercises the
 actual helper's reader with no GUI: equivalent full-canvas PNGs, legacy
-geometry offsets, separated diagnostics, no file output, and rejection of
+geometry offsets and pixel-level clipping, separated diagnostics, no file
+output, and rejection of
 empty, invalid, failed, oversized and timed-out frames. This does not
 exercise the WindowServer, login lifecycle or visible presentation.
 

@@ -73,6 +73,81 @@ writePngFixture(const char *path, bool palette)
     png_destroy_write_struct(&png, &info);
     require(std::fclose(file) == 0, "Close PNG fixture");
 }
+
+void
+writeGrayMap(const char *path, int interlace = PNG_INTERLACE_NONE,
+             bool transparent = false)
+{
+    FILE *file = std::fopen(path, "wb");
+    require(file != NULL, "Open grayscale map");
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    require(png != NULL, "Create grayscale map");
+    png_infop info = png_create_info_struct(png);
+    require(info != NULL, "Create grayscale map info");
+    if (setjmp(png_jmpbuf(png))) require(false, "Write grayscale map");
+
+    png_init_io(png, file);
+    png_set_IHDR(png, info, 24, 12, 8, PNG_COLOR_TYPE_GRAY, interlace,
+                 PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    png_color_16 key = {};
+    key.gray = 42;
+    if (transparent) png_set_tRNS(png, info, NULL, 0, &key);
+    png_write_info(png, info);
+    png_byte data[12][24];
+    png_bytep rows[12];
+    for (int y = 0; y < 12; ++y)
+    {
+        rows[y] = data[y];
+        for (int x = 0; x < 24; ++x)
+            data[y][x] = (17 * x + 29 * y) % 251;
+    }
+    png_write_image(png, rows);
+    png_write_end(png, info);
+    png_destroy_write_struct(&png, &info);
+    require(std::fclose(file) == 0, "Close grayscale map");
+}
+
+void
+checkExactGrayMap()
+{
+    writeGrayMap("gray-map.png");
+    Image baseline, streamed;
+    require(baseline.Read("gray-map.png") && baseline.Width() == 24,
+            "Ordinary read changed grayscale map dimensions");
+    baseline.Resize(6, 3);
+    require(streamed.Read("gray-map.png", 6, 3)
+            && streamed.Width() == 6 && streamed.Height() == 3
+            && streamed.getPNGAlpha() == NULL
+            && std::memcmp(baseline.getRGBData(), streamed.getRGBData(), 3 * 6 * 3) == 0,
+            "Streamed grayscale sampling differed from Resize");
+
+    Image fallback;
+    require(fallback.Read("gray-map.png", 8, 4) && fallback.Width() == 24,
+            "Non-power-of-two reduction must use the original decoder");
+    require(fallback.Read("gray-map.png", 6, 6) && fallback.Width() == 24,
+            "Unequal reduction factors must use the original decoder");
+    writeGrayMap("adam7.png", PNG_INTERLACE_ADAM7);
+    require(fallback.Read("adam7.png", 6, 3) && fallback.Width() == 24,
+            "Interlaced grayscale input must use the original decoder");
+    writeGrayMap("transparent-map.png", PNG_INTERLACE_NONE, true);
+    require(fallback.Read("transparent-map.png", 6, 3) && fallback.Width() == 24
+            && fallback.getPNGAlpha() != NULL,
+            "Transparent grayscale input must retain alpha through the original decoder");
+
+    std::ifstream source("gray-map.png", std::ios::binary);
+    const std::string clean((std::istreambuf_iterator<char>(source)),
+                            std::istreambuf_iterator<char>());
+    require(clean.size() > 12 && clean.compare(clean.size() - 8, 4, "IEND") == 0,
+            "Expected PNG end chunk");
+    const std::string truncated = clean.substr(0, clean.size() - 12);
+    std::ofstream file("truncated.png", std::ios::binary);
+    file.write(truncated.data(), truncated.size());
+    file.close();
+    const unsigned char *last = streamed.getRGBData();
+    require(file.good() && !streamed.Read("truncated.png", 6, 3)
+            && streamed.getRGBData() == last && streamed.Width() == 6,
+            "Truncated streamed PNG must not replace last good pixels");
+}
 #endif
 
 #ifdef HAVE_LIBJPEG
@@ -180,6 +255,7 @@ main()
 
     Image output;
 #ifdef HAVE_LIBPNG
+    checkExactGrayMap();
     roundTrip(input, output, "image.png", 0);
     require(output.getPNGAlpha() != NULL && output.getPNGAlpha()[111] == 111,
             "RGBA PNG did not retain alpha");
