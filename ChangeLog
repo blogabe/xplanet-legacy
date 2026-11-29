@@ -1,4 +1,10 @@
-Version 1.6.0 (unreleased)
+Version 1.6.1
+	* Correct source sampling when a macOS desktop frame is clipped.
+
+	* Reduce memory for eligible secondary grayscale PNG maps without
+	  changing rendered pixels.
+
+Version 1.6.0
 	* Default to the AppKit wallpaper backend on macOS. Keep Finder
 	  available for explicit rollback and reject fork-without-exec
 	  for AppKit wallpaper.

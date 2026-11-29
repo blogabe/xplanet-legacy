@@ -21,9 +21,14 @@ xplanet -version
 
 The fully qualified formula name selects this tap instead of Homebrew's core
 formula. The tap builds the renderer from a packaged source archive, so
-Subversion is not needed. It currently installs the maintained `1.3.1.225`
-build. The 1.6.0 development work described here is not available through
-the tap.
+Subversion is not needed. Check the tap for the exact version it installs.
+
+## What's new in 1.6.1
+
+Clipped macOS desktop frames now sample the correct source pixels. Eligible
+secondary grayscale PNG maps use less memory when downsampled, without changing
+rendered pixels. Other map formats and ineligible PNGs keep the existing decoding
+path.
 
 ## What's new in 1.6.0
 
