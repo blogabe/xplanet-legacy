@@ -22,6 +22,9 @@ xplanet -version
 The fully qualified formula name selects this tap instead of Homebrew's core
 formula. The tap builds the renderer from a packaged source archive, so
 Subversion is not needed. Check the tap for the exact version it installs.
+The macOS tap requires macOS 13 or later and installs the `xplanet-desktop`
+helper alongside the renderer. For a managed desktop, use the
+[Xplanet for macOS launcher](https://github.com/blogabe/Xplanet).
 
 ## What's new in 1.6.2
 
@@ -157,7 +160,7 @@ or [higher-precision planetary positions](xplanet/ephemeris/README).
 Use [current orbital elements](xplanet/satellites/README) for live
 Earth satellite overlays.
 
-## What’s new in 1.5.0 (unreleased)
+## Changes introduced in 1.5.0 and shipped in 1.6.0
 
 - Track satellites with OMM CSV and catalog IDs up to nine digits. Existing
   TLE and Alpha-5 setups still work.

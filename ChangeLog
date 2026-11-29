@@ -14,17 +14,20 @@ Version 1.6.1
 	  changing rendered pixels.
 
 Version 1.6.0
+	* Ship the fileless macOS desktop helper for managed desktops.
+	  It displays live frames without changing the system wallpaper.
+
 	* Default to the AppKit wallpaper backend on macOS. Keep Finder
 	  available for explicit rollback and reject fork-without-exec
 	  for AppKit wallpaper.
 
-Version 1.5.0 (unreleased)
+Version 1.5.0 (changes shipped in 1.6.0)
 	* Read CelesTrak-style OMM CSV alongside existing TLE and
 	  Alpha-5 input, with decimal catalog IDs up to nine digits.
 
 	* Add a read-only scene and configuration check with JSON output.
 
-Version 1.4.0 (unreleased)
+Version 1.4.0
 	* Add Alpha-5 catalog IDs for compatible satellite element files.
 
 	* On macOS, wait for Finder's reply before reporting wallpaper
