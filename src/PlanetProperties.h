@@ -49,9 +49,8 @@ public:
     void Grid(const bool g) { grid_ = g; };
     bool Grid() const { return(grid_); };
     void Grid1(const int g) { grid1_ = g; };
-    int Grid1() const { return(grid1_); };
     void Grid2(const int g) { grid2_ = g; };
-    int Grid2() const { return(grid2_); };
+    void GridSteps(double &majorStep, double &minorStep) const;
     const unsigned char * GridColor() const { return(gridColor_); };
     void GridColor(unsigned char color[3]) { memcpy(gridColor_, color, 3); };
 

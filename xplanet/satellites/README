@@ -48,7 +48,8 @@ for the ISS).  Each ID must exist in the associated orbital elements file.
 Valid additional keywords are "align", "altcirc", "color", "font",
 "fontsize", "image", "position", "spacing", "thickness", "trail",
 "trail_output", and "transparent".  The usage for most of these is
-identical to the usage for arc and marker files.  In addition, a
+identical to the usage for arc and marker files. Trail and circle
+thicknesses above 128 pixels are drawn at 128 pixels. In addition, a
 string to be plotted with the marker may be enclosed in either double
 quotes (""), or braces ({}).  If a string is not supplied, the marker
 will take the name of the satellite supplied in the elements file.

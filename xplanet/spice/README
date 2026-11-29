@@ -65,7 +65,8 @@ the earth:
 xplanet -spice_file mgs -origin earth -body mars
 
 Valid keywords are "align", "color", "font", "fontsize", "image",
-"relative_to", "thickness", "trail", and "transparent".  In addition,
+"relative_to", "thickness", "trail", and "transparent". Trail thicknesses
+above 128 pixels are drawn at 128 pixels. In addition,
 a string to be plotted with the marker may be enclosed in either
 double quotes (""), or braces ({}).  If a string is not supplied, the
 marker will take the name of the object from the SPICE kernel.

@@ -91,3 +91,16 @@ xplanet_LDADD =	libannotate/libannotate.a		\
 		@GRAPHICS_LIBS@ @CSPICE_LIBS@ @X_LIBS@ 	\
 		@XSS_LIBS@ @FREETYPE_LIBS@ @AQUA_LIBS@ 	\
 		@LIBICONV@ @LIBCHARSET@
+
+if HAVE_AQUA
+# Link a test-only renderer; the stub object resolves platform calls before
+# libdisplay can pull in its real wallpaper setters.
+check-local:
+	@set -e; \
+	  tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/xplanet-wallpaper-test.XXXXXX"); \
+	  trap 'rm -rf -- "$$tmp"' EXIT; \
+	  trap 'exit 1' HUP INT TERM; \
+	  $(CXXCOMPILE) -c "$(abs_top_srcdir)/tests/wallpaper_stub.cpp" -o "$$tmp/wallpaper-stub.o"; \
+	  $(CXXLINK) -o "$$tmp/renderer" $(xplanet_OBJECTS) "$$tmp/wallpaper-stub.o" $(xplanet_LDADD) $(LIBS); \
+	  $(SHELL) "$(abs_top_srcdir)/tests/check-wallpaper.sh" "$$tmp/renderer" "$(abs_top_srcdir)/xplanet"
+endif

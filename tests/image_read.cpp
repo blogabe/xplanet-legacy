@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 
 #include "config.h"
 #include "libimage/Image.h"
@@ -150,6 +151,137 @@ checkExactGrayMap()
 }
 #endif
 
+#ifdef HAVE_LIBGIF
+using GifBytes = std::vector<unsigned char>;
+
+void
+appendGifWord(GifBytes &gif, int value)
+{
+    gif.push_back(value & 255);
+    gif.push_back(value >> 8);
+}
+
+void
+appendGifFrame(GifBytes &gif, int left, int top, int width, int height,
+               bool local, bool interlaced, bool last, bool invalid)
+{
+    gif.push_back(0x2c);
+    for (int value : {left, top, width, height}) appendGifWord(gif, value);
+    gif.push_back((local ? 0x80 : 0) | (interlaced ? 0x40 : 0));
+    if (local) gif.insert(gif.end(), {32, 64, 96, 200, 150, 100});
+
+    // A clear before each index keeps all codes three bits wide. Tiny
+    // fixtures fit in one sub-block; no encoder or GIF tool is needed.
+    GifBytes data;
+    unsigned bits = 0, available = 0;
+    const auto code = [&](unsigned value) {
+        bits |= value << available;
+        available += 3;
+        if (available >= 8)
+        {
+            data.push_back(bits & 255);
+            bits >>= 8;
+            available -= 8;
+        }
+    };
+    const int offsets[] = {0, 4, 2, 1}, jumps[] = {8, 8, 4, 2};
+    for (int pass = 0; pass < (interlaced ? 4 : 1); ++pass)
+    {
+        for (int y = offsets[pass]; y < height; y += interlaced ? jumps[pass] : 1)
+            for (int x = 0; x < width; ++x)
+            {
+                code(4);
+                code(invalid ? 2 : last ? 1 : (x / 2 + y / 2) % 2);
+            }
+    }
+    code(5);
+    if (available) data.push_back(bits);
+    require(data.size() <= 255, "GIF fixture must fit in one sub-block");
+    gif.push_back(2);
+    gif.push_back(data.size());
+    gif.insert(gif.end(), data.begin(), data.end());
+    gif.push_back(0);
+}
+
+void
+writeSparseGif(const char *path, bool global, int background,
+               bool invalid = false, bool truncated = false, bool black = false)
+{
+    GifBytes gif = {'G', 'I', 'F', '8', '9', 'a', 16, 0, 16, 0,
+                    static_cast<unsigned char>(global ? 0x80 : 0),
+                    static_cast<unsigned char>(background), 0};
+    if (global)
+    {
+        gif.insert(gif.end(), {12, 34, 56});
+        if (black) gif.insert(gif.end(), {0, 0, 0});
+        else gif.insert(gif.end(), {15, 37, 59});
+    }
+    appendGifFrame(gif, 1, 1, 6, 6, true, true, false, false);
+    appendGifFrame(gif, 4, 4, 3, 2, !global, false, true, false);
+    appendGifFrame(gif, 3, 3, 1, 1, !global, false, true, invalid);
+    if (!truncated) gif.push_back(0x3b);
+    std::ofstream file(path, std::ios::binary);
+    file.write(reinterpret_cast<const char *>(gif.data()), gif.size());
+    file.close();
+    require(file.good(), "Write sparse GIF fixture");
+}
+
+void
+checkGifSample(const Image &image, int x, int y, int r, int g, int b)
+{
+    const unsigned char *pixel = image.getRGBData() + 3 * (y * image.Width() + x);
+    require(pixel[0] == r && pixel[1] == g && pixel[2] == b, "Unexpected GIF sample RGB");
+}
+
+void
+checkSparseGifMap()
+{
+    Image baseline, reduced;
+    for (int variant = 0; variant < 5; ++variant)
+    {
+        const bool global = variant != 1, black = variant == 4;
+        const int background = variant == 2 ? 2 : variant >= 3 ? 1 : 0;
+        writeSparseGif("sparse.gif", global, background, false, false, black);
+        require(baseline.Read("sparse.gif") && baseline.Width() == 16
+                && baseline.Height() == 16, "Ordinary GIF changed logical dimensions");
+        if (variant == 0) checkGifSample(baseline, 0, 0, 12, 34, 56);
+        else if (variant == 3) checkGifSample(baseline, 0, 0, 15, 37, 59);
+        else checkGifSample(baseline, 0, 0, 0, 0, 0);
+        checkGifSample(baseline, 2, 2, 32, 64, 96);
+        checkGifSample(baseline, 2, 4, 200, 150, 100);
+        if (!global) checkGifSample(baseline, 4, 4, 200, 150, 100);
+        else if (black) checkGifSample(baseline, 4, 4, 0, 0, 0);
+        else checkGifSample(baseline, 4, 4, 15, 37, 59);
+        baseline.Resize(8, 8);
+        require(reduced.Read("sparse.gif", 8, 8) && reduced.Width() == 8
+                && reduced.Height() == 8 && reduced.getPNGAlpha() == NULL
+                && std::memcmp(reduced.getRGBData(), baseline.getRGBData(), 3 * 8 * 8) == 0,
+                "Reduced GIF did not match full logical screen plus Resize");
+    }
+
+    Image fallback;
+    require(fallback.Read("sparse.gif", 5, 5) && fallback.Width() == 16
+            && fallback.Height() == 16, "Noninteger GIF reduction must use the original size");
+    require(fallback.Read("sparse.gif", 8, 4) && fallback.Width() == 16
+            && fallback.Height() == 16, "Unequal GIF reduction must use the original size");
+
+    const unsigned char *last = reduced.getRGBData();
+    writeSparseGif("invalid-index.gif", true, 0, true);
+    require(!reduced.Read("invalid-index.gif", 8, 8) && reduced.getRGBData() == last,
+            "An invalid GIF palette index in a skipped frame must still fail");
+    writeSparseGif("truncated.gif", true, 0, false, true);
+    require(!reduced.Read("truncated.gif", 8, 8) && reduced.getRGBData() == last,
+            "A truncated GIF must not replace last good pixels");
+
+    require(baseline.Read("image.gif"), "Decode the ordinary full GIF frame");
+    baseline.Resize(4, 4);
+    require(reduced.Read("image.gif", 4, 4) && reduced.Width() == 4
+            && reduced.Height() == 4 && reduced.getPNGAlpha() == NULL
+            && std::memcmp(reduced.getRGBData(), baseline.getRGBData(), 3 * 4 * 4) == 0,
+            "Reduced full GIF frame differed from Resize");
+}
+#endif
+
 #ifdef HAVE_LIBJPEG
 void
 checkJpegWarnings()
@@ -283,6 +415,7 @@ main()
 #endif
 #ifdef HAVE_LIBGIF
     roundTrip(input, output, "image.gif", 10);
+    checkSparseGifMap();
     // A small logical screen with a global palette but no image record.
     const unsigned char no_frame[] = {
         'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0x80, 0, 0,

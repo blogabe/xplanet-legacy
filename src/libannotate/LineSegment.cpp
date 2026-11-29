@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <cmath>
 using namespace std;
 
 #include "LineSegment.h"
+#include "xpUtil.h"
 
 #include "libdisplay/libdisplay.h"
 
@@ -10,8 +12,8 @@ LineSegment::LineSegment(const unsigned char color[3], const int thickness,
                          const double X1, const double Y1)
     : Annotation(color), X0_(X0), Y0_(Y0), X1_(X1), Y1_(Y1)
 {
-    thickness_ = 0.5 * (thickness - 1);
-    if (thickness_ < 0) thickness_ = 0;
+    // Apply the same bound to config defaults and generated planet orbits.
+    thickness_ = 0.5 * (max(1, min(thickness, MAX_ARC_THICKNESS)) - 1);
 }
 
 LineSegment::~LineSegment()
