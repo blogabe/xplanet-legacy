@@ -18,6 +18,8 @@ xplanet_SOURCES = \
 	OrbitMath.h		\
 	Options.cpp		\
 	Options.h		\
+	Omm.h			\
+	Omm.cpp			\
 	PlanetProperties.h	\
 	PlanetProperties.cpp	\
 	Ring.cpp		\
