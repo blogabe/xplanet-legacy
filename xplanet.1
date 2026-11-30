@@ -172,6 +172,16 @@ Manager.  On unix systems this is pretty much the same as running
 xplanet in the background.
 
 .TP
+.B \-\-frame-pipe WIDTHxHEIGHT [options]
+When this is the first argument, render one RGB PNG to standard output
+provided the build advertises \fBFrame pipe: 1\fR under \-version.
+Diagnostics go to standard error. The canvas is explicit and this mode
+does not contact a display server or set wallpaper.
+The canvas is limited to 24 million pixels and 32768 pixels per side.
+Use \-geometry WIDTHxHEIGHT[+X+Y] to place a smaller image on the canvas.
+Other output modes, pre/post commands and multi-frame options are not allowed.
+
+.TP
 .B \-fov
 Specify the field of view, in degrees.  This option and the \-radius
 option are mutually exclusive.  This option has no effect if the

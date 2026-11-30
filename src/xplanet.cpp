@@ -1,3 +1,4 @@
+#include <cerrno>
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +13,10 @@ using namespace std;
 #include <unistd.h>
 
 #include "config.h"
+
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+#include <fcntl.h>
+#endif
 
 #include "buildPlanetMap.h"
 #include "findBodyXYZ.h"
@@ -50,6 +55,32 @@ setPositions(const vector<LBRPoint> &originVector,
              Planet *&target, map<double, Planet *> &planetMap,
              PlanetProperties *planetProperties[]);
 
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+namespace
+{
+// Version 1 writes a single RGB PNG to the inherited stdout descriptor.
+void initFramePipe(Options &options, const char *canvas)
+{
+    char *separator = nullptr;
+    char *end = nullptr;
+    errno = 0;
+    const long w = strtol(canvas, &separator, 10);
+    const long h = *separator == 'x' ? strtol(separator + 1, &end, 10) : 0;
+    if (errno || separator == canvas || !end || end == separator + 1 || *end
+        || w <= 0 || h <= 0 || w > 32768 || h > 32768 || w * h > 24000000)
+        xpExit("Invalid desktop frame dimensions.\n", __FILE__, __LINE__);
+
+    const int fd = dup(STDOUT_FILENO);
+    if (fd < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) < 0
+        || dup2(STDERR_FILENO, STDOUT_FILENO) < 0)
+        xpExit("Cannot initialize the desktop frame channel.\n", __FILE__, __LINE__);
+    FILE *stream = fdopen(fd, "wb");
+    if (!stream) xpExit("Cannot open the desktop frame channel.\n", __FILE__, __LINE__);
+    options.FramePipe(stream, static_cast<int>(w), static_cast<int>(h));
+}
+}
+#endif
+
 int
 main(int argc, char **argv)
 {
@@ -74,6 +105,20 @@ main(int argc, char **argv)
     }
 
     Options *options = Options::getInstance();
+    if (argc > 1 && strcmp(argv[1], "--frame-pipe") == 0)
+    {
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+        if (argc < 3)
+            xpExit("Desktop frame mode requires WIDTHxHEIGHT.\n", __FILE__, __LINE__);
+        initFramePipe(*options, argv[2]);
+        argv[2] = argv[0];
+        argv += 2;
+        argc -= 2;
+#else
+        xpExit("Desktop frame mode is unavailable in this build.\n",
+               __FILE__, __LINE__);
+#endif
+    }
     options->parseArgs(argc, argv);
 
     if (options->Fork())

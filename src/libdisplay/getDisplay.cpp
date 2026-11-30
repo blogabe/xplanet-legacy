@@ -4,7 +4,7 @@
 #include "Options.h"
 #include "xpUtil.h"
 
-#include "DisplayBase.h"
+#include "libdisplay.h"
 
 #ifdef HAVE_AQUA
 #include "DisplayMacAqua.h"
@@ -23,6 +23,10 @@
 DisplayBase *getDisplay(const int times_run)
 {
     Options *options = Options::getInstance();
+
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+    if (options->FramePipe()) return getFramePipeDisplay(times_run);
+#endif
 
     if (options->DisplayMode() == OUTPUT)
 	return(new DisplayOutput(times_run));

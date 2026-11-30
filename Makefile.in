@@ -415,7 +415,7 @@ nobase_dist_data_DATA = \
 	xplanet/spice/voyager.krn	\
 	xplanet/stars/BSC
 
-EXTRA_DIST = xplanet.1 $(sources)
+EXTRA_DIST = xplanet.1 $(sources) tests/check-frame-pipe.py
 all: config.h
 	$(MAKE) $(AM_MAKEFLAGS) all-recursive
 

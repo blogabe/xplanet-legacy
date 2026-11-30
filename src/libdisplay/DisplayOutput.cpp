@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -8,9 +9,11 @@ using namespace std;
 #include "keywords.h"
 #include "Options.h"
 #include "PlanetProperties.h"
+#include "ParseGeom.h"
 #include "xpUtil.h"
 
 #include "DisplayOutput.h"
+#include "libdisplay.h"
 
 #include "libimage/Image.h"
 
@@ -76,3 +79,83 @@ DisplayOutput::renderImage(PlanetProperties *planetProperties[])
         xpMsg(msg.str(), __FILE__, __LINE__);
     }
 }
+
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+extern "C" int write_png(FILE *, int, int, unsigned char *, unsigned char *);
+
+namespace
+{
+class DisplayFramePipe : public DisplayBase
+{
+public:
+    explicit DisplayFramePipe(int tr) : DisplayBase(tr)
+    {
+        Options *options = Options::getInstance();
+        fullWidth_ = options->FrameWidth();
+        fullHeight_ = options->FrameHeight();
+        if (options->GeometrySelected())
+        {
+            width_ = options->getWidth();
+            height_ = options->getHeight();
+            if (width_ <= 0 || height_ <= 0 || width_ > 32768 || height_ > 32768
+                || static_cast<long long>(width_) * height_ > 24000000
+                || options->getWindowX() < -32768 || options->getWindowX() > 32768
+                || options->getWindowY() < -32768 || options->getWindowY() > 32768)
+                xpExit("Desktop frame geometry exceeds the supported limits.\n",
+                       __FILE__, __LINE__);
+        }
+        else
+        {
+            width_ = fullWidth_;
+            height_ = fullHeight_;
+        }
+
+        if (!options->CenterSelected())
+        {
+            options->CenterX((width_ - 1) / 2.0);
+            options->CenterY((height_ - 1) / 2.0);
+        }
+        allocateRGBData();
+    }
+
+    void renderImage(PlanetProperties *planetProperties[]) override
+    {
+        drawLabel(planetProperties);
+        Options *options = Options::getInstance();
+        vector<unsigned char> canvas;
+        unsigned char *pixels = rgb_data;
+        if (options->GeometrySelected())
+        {
+            canvas.resize(3 * fullWidth_ * fullHeight_);
+            SetBackground(fullWidth_, fullHeight_, canvas.data());
+            int x = options->getWindowX();
+            int y = options->getWindowY();
+            if (options->GeometryMask() & XNegative) x += fullWidth_ - width_;
+            if (options->GeometryMask() & YNegative) y += fullHeight_ - height_;
+
+            const int left = max(x, 0);
+            const int right = min(x + width_, fullWidth_);
+            const int top = max(y, 0);
+            const int bottom = min(y + height_, fullHeight_);
+            for (int row = top; row < bottom && left < right; ++row)
+            {
+                const unsigned char *src = rgb_data + 3 * ((row - y) * width_ + left - x);
+                unsigned char *dst = canvas.data() + 3 * (row * fullWidth_ + left);
+                memcpy(dst, src, 3 * (right - left));
+            }
+            pixels = canvas.data();
+        }
+
+        FILE *stream = options->FramePipe();
+        if (!write_png(stream, fullWidth_, fullHeight_, pixels, nullptr)
+            || fflush(stream) != 0 || ferror(stream))
+            xpExit("Cannot write the desktop frame.\n", __FILE__, __LINE__);
+    }
+};
+}
+
+DisplayBase *getFramePipeDisplay(int tr)
+{
+    return new DisplayFramePipe(tr);
+}
+#endif

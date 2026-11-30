@@ -1,4 +1,6 @@
+#include <cerrno>
 #include <cstdio>
+#include <regex>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -285,6 +287,24 @@ Options::parseArgs(int argc, char **argv)
     while((this_option = getopt_long_only(argc, argv, "+", long_options, 
                                           &option_index)) >= 0)
     {
+        if (FramePipe())
+        {
+            // A frame request is one render with no output files or hooks.
+            switch (this_option)
+            {
+            case FORK: case OUTPUT: case OUTPUT_MAP_RECT: case OUTPUT_START_INDEX:
+            case SAVE_DESKTOP_FILE: case TRANSPNG: case TRANSPARENT:
+            case PREV_COMMAND: case POST_COMMAND: case NUM_TIMES: case ORIGINFILE:
+            case INTERPOLATE_ORIGIN_FILE: case MAKECLOUDMAPS: case MARKER_BOUNDS:
+            case RAYLEIGH_FILE: case WINDOW: case WINDOWTITLE: case XWINID:
+            case VROOT: case VERSIONNUMBER: case HIBERNATE:
+            case IDLEWAIT:
+                xpExit(string("Option is not available in desktop frame mode: -")
+                       + long_options[option_index].name + ".\n", __FILE__, __LINE__);
+                break;
+            default: break;
+            }
+        }
         switch (this_option)
         {
         case ARC_FILE:
@@ -400,10 +420,21 @@ Options::parseArgs(int argc, char **argv)
             break;
         case GEOMETRY:
         {
+            if (FramePipe())
+            {
+                // Validate bounded decimal fields before invoking XParseGeometry.
+                static const regex geometry(
+                    "=?(?:[0-9]{1,5})x(?:[0-9]{1,5})(?:[+-][0-9]{1,5}(?:[+-][0-9]{1,5})?)?");
+                if (!regex_match(optarg, geometry))
+                    xpExit("Invalid -geometry for desktop frame mode.\n", __FILE__, __LINE__);
+            }
             geometryMask_ = XParseGeometry(optarg, &windowX_, &windowY_, 
                                            &width, &height);
             geometrySelected_ = ((geometryMask_ & WidthValue) 
                                  && (geometryMask_ & HeightValue));
+            if (FramePipe() && (!geometrySelected_ || width == 0 || height == 0))
+                xpExit("Desktop frame geometry must specify positive dimensions.\n",
+                       __FILE__, __LINE__);
         }
         break;
         case GLARE:
@@ -906,6 +937,15 @@ Options::parseArgs(int argc, char **argv)
         }
         break;
         case TIMEWARP:
+            if (FramePipe())
+            {
+                char *end = nullptr;
+                errno = 0;
+                const double factor = strtod(optarg, &end);
+                if (errno != 0 || end == optarg || *end != '\0' || factor != 0.0)
+                    xpExit("Only -timewarp 0 is available in desktop frame mode.\n",
+                           __FILE__, __LINE__);
+            }
             sscanf(optarg, "%lf", &timewarp);
             useCurrentTime_ = false;
             break;
@@ -925,6 +965,9 @@ Options::parseArgs(int argc, char **argv)
             break;
         case VERSIONNUMBER:
             printVersion();
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+            cout << "Frame pipe: 1" << endl;
+#endif
             exit(EXIT_SUCCESS);
             break;
         case VROOT:
