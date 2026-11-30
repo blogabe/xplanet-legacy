@@ -1,3 +1,4 @@
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 using namespace std;
@@ -11,8 +12,8 @@ extern "C"
              unsigned char **rgb);
 #ifdef HAVE_LIBGIF
     int
-    read_gif(const char *filename, int *width, int *height, 
-             unsigned char **rgb);
+    read_gif(const char *filename, int *width, int *height,
+             unsigned char **rgb, int targetWidth, int targetHeight);
 #endif
     
 #ifdef HAVE_LIBJPEG
@@ -23,7 +24,8 @@ extern "C"
 #ifdef HAVE_LIBPNG
     int
     read_png(const char *filename, int *width, int *height, 
-             unsigned char **rgb, unsigned char **alpha);
+             unsigned char **rgb, unsigned char **alpha,
+             int targetWidth, int targetHeight);
 #endif
     
 #ifdef HAVE_LIBPNM
@@ -41,7 +43,8 @@ extern "C"
 
 bool 
 ReadImage(const char *filename, int &width, int &height, 
-          unsigned char *&rgb_data, unsigned char *&png_alpha)
+          unsigned char *&rgb_data, unsigned char *&png_alpha,
+          int targetWidth, int targetHeight)
 {
     char buf[4];
     unsigned char *ubuf = (unsigned char *) buf;
@@ -53,8 +56,9 @@ ReadImage(const char *filename, int &width, int &height,
   
     /* see what kind of file we have */
 
-    fread(buf, 1, 4, file);
+    const size_t got = fread(buf, 1, sizeof(buf), file);
     fclose(file);
+    if (got != sizeof(buf)) return false;
 
     if (!strncmp("BM", buf, 2))
     {
@@ -63,7 +67,8 @@ ReadImage(const char *filename, int &width, int &height,
     else if (!strncmp("GIF8", buf, 4))
     {
 #ifdef HAVE_LIBGIF
-        success = read_gif(filename, &width, &height, &rgb_data);
+        success = read_gif(filename, &width, &height, &rgb_data,
+                           targetWidth, targetHeight);
 #else
         fprintf(stderr, 
                 "Sorry, this program was not compiled with GIF support\n");
@@ -83,19 +88,15 @@ ReadImage(const char *filename, int &width, int &height,
     else if ((ubuf[0] == 0x89) && !strncmp("PNG", buf+1, 3))
     {
 #ifdef HAVE_LIBPNG
-        success = read_png(filename, &width, &height, &rgb_data, &png_alpha);
+        success = read_png(filename, &width, &height, &rgb_data, &png_alpha,
+                           targetWidth, targetHeight);
 #else
         fprintf(stderr, 
                 "Sorry, this program was not compiled with PNG support\n");
         success = 0;
 #endif /* HAVE_LIBPNG */
     }
-    else if ((   !strncmp("P6\n", buf, 3))
-             || (!strncmp("P5\n", buf, 3))
-             || (!strncmp("P4\n", buf, 3))
-             || (!strncmp("P3\n", buf, 3))
-             || (!strncmp("P2\n", buf, 3))
-             || (!strncmp("P1\n", buf, 3)))
+    else if (buf[0] == 'P' && buf[1] >= '1' && buf[1] <= '6' && isspace(ubuf[2]))
     {
 #ifdef HAVE_LIBPNM
         success = read_pnm(filename, &width, &height, &rgb_data);

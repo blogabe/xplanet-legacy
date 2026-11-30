@@ -24,151 +24,149 @@
 
 #include <png.h>
 
-#define MAX_DIMENSION 21600
+#include "ImageReadLimits.h"
+
+struct png_input
+{
+    png_bytepp rows;
+    png_bytep row;
+    unsigned char *pixels;
+    unsigned char *alpha;
+};
+
+static unsigned
+exact_gray_step(png_structp png, png_infop info, png_uint_32 w, png_uint_32 h,
+                int target_width, int target_height)
+{
+    if (target_width <= 0 || target_height <= 0 ||
+        png_get_color_type(png, info) != PNG_COLOR_TYPE_GRAY ||
+        png_get_bit_depth(png, info) != 8 ||
+        png_get_interlace_type(png, info) != PNG_INTERLACE_NONE ||
+        png_get_valid(png, info, PNG_INFO_tRNS))
+        return 0;
+
+    const unsigned tw = (unsigned) target_width, th = (unsigned) target_height;
+    const unsigned step = w / tw;
+    if (step < 2 || (step & (step - 1)) != 0 || w % tw || h % th || h / th != step)
+        return 0;
+    return step;
+}
+
+static int
+decode_exact_gray(png_structp png, png_infop info, struct png_input *input,
+                  png_uint_32 w, png_uint_32 h, unsigned step)
+{
+    const size_t reduced_area = (size_t) (w / step) * (h / step);
+    input->row = malloc(w);
+    input->pixels = malloc(3 * reduced_area);
+    if (input->row == NULL || input->pixels == NULL) return 0;
+    png_read_update_info(png, info);
+    if (png_get_rowbytes(png, info) != w) return 0;
+
+    // Image::Resize uses bilinear sampling at (x/scale_x, y/scale_y).
+    // Equal power-of-two reductions land on exactly representable source pixel
+    // centers, so these RGB samples are identical. Do not skip decoding unused
+    // rows or the end of the stream: malformed maps still have to fail.
+    unsigned char *output = input->pixels;
+    for (png_uint_32 y = 0; y < h; ++y)
+    {
+        png_read_row(png, input->row, NULL);
+        if (y % step) continue;
+        for (png_uint_32 x = 0; x < w; x += step)
+        {
+            const unsigned char gray = input->row[x];
+            *output++ = gray;
+            *output++ = gray;
+            *output++ = gray;
+        }
+    }
+    png_read_end(png, NULL);
+    return 1;
+}
+
+static int
+decode_png(FILE *file, png_structp png, png_infop info, struct png_input *input,
+           int *width, int *height, int target_width, int target_height)
+{
+    if (setjmp(png_jmpbuf(png))) return 0;
+
+    png_init_io(png, file);
+    png_read_info(png, info);
+    const png_uint_32 w = png_get_image_width(png, info);
+    const png_uint_32 h = png_get_image_height(png, info);
+    size_t area;
+    if (!image_read_area(w, h, 5, "PNG", &area)) return 0;
+    const unsigned step = exact_gray_step(png, info, w, h, target_width, target_height);
+    if (step)
+    {
+        if (!decode_exact_gray(png, info, input, w, h, step)) return 0;
+        *width = target_width;
+        *height = target_height;
+        return 1;
+    }
+
+    png_set_expand(png);
+    png_set_strip_16(png);
+    png_set_gray_to_rgb(png);
+    png_set_interlace_handling(png);
+    png_read_update_info(png, info);
+
+    const int channels = png_get_channels(png, info);
+    const size_t stride = png_get_rowbytes(png, info);
+    if ((channels != 3 && channels != 4) || stride != (size_t) w * channels)
+        return 0;
+
+    input->pixels = malloc(stride * h);
+    input->rows = malloc(h * sizeof(*input->rows));
+    if (input->pixels == NULL || input->rows == NULL) return 0;
+    for (png_uint_32 y = 0; y < h; ++y)
+        input->rows[y] = input->pixels + y * stride;
+    png_read_image(png, input->rows);
+    png_read_end(png, NULL);
+
+    if (channels == 4)
+    {
+        input->alpha = malloc(area);
+        if (input->alpha == NULL) return 0;
+        for (size_t i = 0; i < area; ++i)
+        {
+            input->alpha[i] = input->pixels[4*i + 3];
+            memmove(input->pixels + 3*i, input->pixels + 4*i, 3);
+        }
+    }
+
+    *width = w;
+    *height = h;
+    return 1;
+}
 
 int
-read_png(const char *filename, int *width, int *height, unsigned char **rgb, 
-         unsigned char **alpha)
+read_png(const char *filename, int *width, int *height, unsigned char **rgb,
+         unsigned char **alpha, int target_width, int target_height)
 {
-    FILE *infile = fopen(filename, "rb");
+    FILE *file = fopen(filename, "rb");
+    if (file == NULL) return 0;
+    struct png_input input = { 0 };
+    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    png_infop info = png == NULL ? NULL : png_create_info_struct(png);
+    const int ok = info != NULL && decode_png(file, png, info, &input, width, height,
+                                              target_width, target_height);
 
-    png_structp png_ptr;
-    png_infop info_ptr;
-    png_bytepp row_pointers;
-
-    unsigned char *ptr = NULL;
-    png_uint_32 w, h;
-    int bit_depth, color_type, interlace_type;
-    int i;
-
-    png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, 
-                                     (png_voidp) NULL, 
-                                     (png_error_ptr) NULL, 
-                                     (png_error_ptr) NULL);
-    if (!png_ptr) 
+    if (png != NULL) png_destroy_read_struct(&png, &info, NULL);
+    fclose(file);
+    free(input.rows);
+    free(input.row);
+    if (ok)
     {
-        fclose(infile);
-        return(0);
-    }
-  
-    info_ptr = png_create_info_struct(png_ptr);
-    if (!info_ptr)
-    {
-        png_destroy_read_struct(&png_ptr, (png_infopp) NULL, 
-                                (png_infopp) NULL);
-        fclose(infile);
-        return(0);
-    }
-  
-    if (setjmp(png_jmpbuf(png_ptr)))
-    {
-        png_destroy_read_struct(&png_ptr, &info_ptr, (png_infopp) NULL);
-        fclose(infile);
-        return(0);
-    }
-  
-    png_init_io(png_ptr, infile);
-    png_read_info(png_ptr, info_ptr);
-
-    png_get_IHDR(png_ptr, info_ptr, &w, &h, &bit_depth, &color_type,
-                 &interlace_type, (int *) NULL, (int *) NULL);
-
-    *width = (int) w;
-    *height = (int) h;
-    
-    /* Prevent against integer overflow - thanks to Niels Heinen */
-    if (*width > MAX_DIMENSION || *height > MAX_DIMENSION) 
-    {
-       fprintf(stderr, "Width, height in PNG header is %d, %d\n",
-               *width, *height);
-       return(0);
-    }
-
-    if (color_type == PNG_COLOR_TYPE_RGB_ALPHA
-        || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
-    {
-        alpha[0] = malloc(*width * *height);
-        if (alpha[0] == NULL)
-        {
-            fprintf(stderr, "Can't allocate memory for alpha channel in PNG file.\n");
-            return(0); 
-        }
-    }
-
-    /* Change a paletted/grayscale image to RGB */
-    if (color_type == PNG_COLOR_TYPE_PALETTE && bit_depth <= 8) 
-        png_set_expand(png_ptr);
-
-    /* Change a grayscale image to RGB */
-    if (color_type == PNG_COLOR_TYPE_GRAY 
-        || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
-        png_set_gray_to_rgb(png_ptr);
-
-    /* If the PNG file has 16 bits per channel, strip them down to 8 */
-    if (bit_depth == 16) png_set_strip_16(png_ptr);
-
-    /* use 1 byte per pixel */
-    png_set_packing(png_ptr);
-
-    row_pointers = malloc(*height * sizeof(png_bytep));
-    if (row_pointers == NULL)
-    {
-        fprintf(stderr, "Can't allocate memory for PNG file.\n");
-        return(0);
-    }
-
-    for (i = 0; i < *height; i++)
-    {
-        row_pointers[i] = malloc(4 * *width);
-        if (row_pointers == NULL)
-        {
-            fprintf(stderr, "Can't allocate memory for PNG line.\n");
-            return(0);
-        }
-    }
-
-    png_read_image(png_ptr, row_pointers);
-
-    rgb[0] = malloc(3 * *width * *height);
-    if (rgb[0] == NULL)
-    {
-        fprintf(stderr, "Can't allocate memory for PNG file.\n");
-        return(0);
-    }
-
-    if (alpha[0] == NULL)
-    {
-        ptr = rgb[0];
-        for (i = 0; i < *height; i++)
-        {
-            memcpy(ptr, row_pointers[i], 3 * *width);
-            ptr += 3 * *width;
-        }
+        *rgb = input.pixels;
+        *alpha = input.alpha;
     }
     else
     {
-        int j;
-        ptr = rgb[0];
-        for (i = 0; i < *height; i++)
-        {
-            int ipos = 0;
-            for (j = 0; j < *width; j++)
-            {
-                *ptr++ = row_pointers[i][ipos++];
-                *ptr++ = row_pointers[i][ipos++];
-                *ptr++ = row_pointers[i][ipos++];
-                alpha[0][i * *width + j] = row_pointers[i][ipos++];
-            }
-        }
+        free(input.pixels);
+        free(input.alpha);
     }
-
-    png_destroy_read_struct(&png_ptr, &info_ptr, (png_infopp) NULL);
-
-    for (i = 0; i < *height; i++) free(row_pointers[i]);
-    free(row_pointers);
-
-    fclose(infile);
-    return(1);
+    return ok;
 }
 
 int

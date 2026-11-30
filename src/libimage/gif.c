@@ -29,166 +29,157 @@
   Based on the gif2rgb and rgb2gif codes in the libgif distribution. 
 */
 
-int
-read_gif(const char *filename, int *width, int *height, unsigned char **rgb)
+#include "ImageReadLimits.h"
+
+/* Equal power-of-two reductions are exactly pixel-center samples of
+ * Image::Resize. All other readers still receive a full logical screen. */
+static int
+exact_gif_step(int w, int h, int target_width, int target_height)
 {
-    int	BackGround = 0;
-    /* The way Interlaced image should be read - offsets and
-       jumps... */
-    int InterlacedOffset[] = { 0, 4, 2, 1 }; 
-    int InterlacedJumps[] = { 8, 8, 4, 2 };
-    ColorMapObject *ColorMap;
+    if (target_width <= 0 || target_height <= 0) return 1;
+    const int step = w / target_width;
+    if (step < 2 || (step & (step - 1)) != 0 ||
+        w % target_width || h % target_height || h / target_height != step)
+        return 1;
+    return step;
+}
 
-    int	i, j, Size, Row, Col, Width, Height, ExtCode, Count;
-    GifRecordType RecordType;
-    GifByteType *Extension;
-    GifRowType *ScreenBuffer;
+static int
+read_gif_row(GifFileType *gif, const ColorMapObject *map,
+             GifPixelType *row, unsigned char *output, int width,
+             int first, int step)
+{
+    if (DGifGetLine(gif, row, width) == GIF_ERROR) return 0;
+    /* Skipped rows and samples still have to pass palette validation. */
+    if (step > 1)
+        for (int x = 0; x < width; ++x)
+            if (row[x] >= map->ColorCount) return 0;
+    if (output != NULL)
+        for (int x = first; x < width; x += step)
+        {
+            if (row[x] >= map->ColorCount) return 0;
+            const GifColorType *color = map->Colors + row[x];
+            *output++ = color->Red;
+            *output++ = color->Green;
+            *output++ = color->Blue;
+        }
+    return 1;
+}
 
-    GifRowType GifRow;
-    GifColorType *ColorMapEntry;
-    unsigned char *BufferP;
-
-    GifFileType *GifFile;
+int
+read_gif(const char *filename, int *width, int *height, unsigned char **rgb,
+         int target_width, int target_height)
+{
 #if GIFLIB_MAJOR >= 5
-    GifFile = DGifOpenFileName(filename, NULL);
+    GifFileType *gif = DGifOpenFileName(filename, NULL);
 #else
-    GifFile = DGifOpenFileName(filename);
+    GifFileType *gif = DGifOpenFileName(filename);
 #endif
-    if (GifFile == NULL) {
-	fprintf(stderr, "Can't open GIF file %s\n", filename);
-	return(0);
-    }
-    /* (Following comment was probably written on a 286 running under DOS.)  */
-    /* Allocate the screen as vector of column of rows. We can't allocate the*/
-    /* whole screen at once, as this broken minded CPU can allocate up to    */
-    /* 64k at a time and our image can be bigger than that:		     */
-    /* Note this screen is device independent - it's the screen defined by   */
-    /* the GIF file parameters.						     */
-    if ((ScreenBuffer = (GifRowType *)
-	 malloc(GifFile->SHeight * sizeof(GifRowType))) == NULL)
+    if (gif == NULL) return 0;
+
+    const int w = gif->SWidth, h = gif->SHeight;
+    size_t area;
+    unsigned char *pixels = NULL;
+    GifPixelType *row = NULL;
+    int found_image = 0, ok = 0;
+    if (!image_read_area(w, h, 3, "GIF", &area)) goto cleanup;
+    const int step = exact_gif_step(w, h, target_width, target_height);
+    const int output_w = w / step, output_h = h / step;
+    if (step > 1) area = (size_t) output_w * output_h;
+    const ColorMapObject *global = gif->SColorMap;
+
+    GifRecordType record;
+    do
     {
-	fprintf(stderr, "Failed to allocate memory required, aborted.");
-	return(0);
-    }
+        if (DGifGetRecordType(gif, &record) == GIF_ERROR) goto cleanup;
+        if (record == IMAGE_DESC_RECORD_TYPE)
+        {
+            if (DGifGetImageDesc(gif) == GIF_ERROR) goto cleanup;
+            const GifImageDesc *frame = &gif->Image;
+            if (frame->Left < 0 || frame->Top < 0 ||
+                frame->Width <= 0 || frame->Height <= 0 ||
+                frame->Width > w - frame->Left || frame->Height > h - frame->Top)
+                goto cleanup;
 
-    Size = GifFile->SWidth * sizeof(GifPixelType);/* Size in bytes one row.*/
-    if ((ScreenBuffer[0] = (GifRowType) malloc(Size)) == NULL) /* First row. */
-    {
-	fprintf(stderr, "Failed to allocate memory required, aborted.");
-	return(0);
-    }
+            const ColorMapObject *map = frame->ColorMap != NULL ? frame->ColorMap : global;
+            if (map == NULL || map->Colors == NULL || map->ColorCount <= 0)
+                goto cleanup;
 
-    for (i = 0; i < GifFile->SWidth; i++)  /* Set its color to BackGround. */
-	ScreenBuffer[0][i] = GifFile->SBackGroundColor;
-    for (i = 1; i < GifFile->SHeight; i++) {
-	/* Allocate the other rows, and set their color to background too: */
-	if ((ScreenBuffer[i] = (GifRowType) malloc(Size)) == NULL)
-	{
-	    fprintf(stderr, "Failed to allocate memory required, aborted.\n");
-	    return(0);
-	}
+            /* Do not allocate a canvas based only on the logical screen
+             * header. First require an image descriptor that fits and has
+             * a usable palette. */
+            if (!found_image)
+            {
+                pixels = calloc(area, 3);
+                row = malloc((size_t) w * sizeof(*row));
+                if (pixels == NULL || row == NULL) goto cleanup;
 
-	memcpy(ScreenBuffer[i], ScreenBuffer[0], Size);
-    }
+                const int bg_index = gif->SBackGroundColor;
+                if (global != NULL && global->Colors != NULL
+                    && bg_index >= 0 && bg_index < global->ColorCount
+                    && (frame->Width != w || frame->Height != h))
+                {
+                    const GifColorType bg = global->Colors[bg_index];
+                    /* Do not touch the untouched canvas when its color
+                     * is already supplied by the zeroed allocation. */
+                    if (bg.Red || bg.Green || bg.Blue)
+                        for (size_t i = 0; i < area; ++i)
+                        {
+                            pixels[3*i] = bg.Red;
+                            pixels[3*i + 1] = bg.Green;
+                            pixels[3*i + 2] = bg.Blue;
+                        }
+                }
+            }
 
-    /* Scan the content of the GIF file and load the image(s) in: */
-    do {
-	if (DGifGetRecordType(GifFile, &RecordType) == GIF_ERROR) {
-	    fprintf(stderr, "Can't read GIF file\n");
-	    return(0);
-	}
-	switch (RecordType) {
-	case IMAGE_DESC_RECORD_TYPE:
-	    if (DGifGetImageDesc(GifFile) == GIF_ERROR) {
-		return(0);
-	    }
-	    Row = GifFile->Image.Top; /* Image Position relative to Screen. */
-	    Col = GifFile->Image.Left;
-	    Width = GifFile->Image.Width;
-	    Height = GifFile->Image.Height;
-	    if (GifFile->Image.Left + GifFile->Image.Width > GifFile->SWidth ||
-		GifFile->Image.Top + GifFile->Image.Height > GifFile->SHeight) {
-		return(0);
-	    }
-	    if (GifFile->Image.Interlace) {
-		/* Need to perform 4 passes on the images: */
-		for (Count = i = 0; i < 4; i++)
-		    for (j = Row + InterlacedOffset[i]; j < Row + Height;
-			 j += InterlacedJumps[i]) {
-			if (DGifGetLine(GifFile, &ScreenBuffer[j][Col],
-					Width) == GIF_ERROR) {
-			    return(0);
-			}
-		    }
-	    }
-	    else {
-		for (i = 0; i < Height; i++) {
-		    if (DGifGetLine(GifFile, &ScreenBuffer[Row++][Col],
-				    Width) == GIF_ERROR) {
-			return(0);
-		    }
-		}
-	    }
-	    break;
-	case EXTENSION_RECORD_TYPE:
-	    /* Skip any extension blocks in file: */
-	    if (DGifGetExtension(GifFile, &ExtCode, &Extension) == GIF_ERROR) {
-		return(0);
-	    }
-	    while (Extension != NULL) {
-		if (DGifGetExtensionNext(GifFile, &Extension) == GIF_ERROR) {
-		    return(0);
-		}
-	    }
-	    break;
-	case TERMINATE_RECORD_TYPE:
-	    break;
-	default:		    /* Should be traps by DGifGetRecordType. */
-	    break;
-	}
-    } while (RecordType != TERMINATE_RECORD_TYPE);
+            /* Align to the logical screen, not the frame's own origin. */
+            const int sample_x = (frame->Left + step - 1) / step;
+            const int first = sample_x * step - frame->Left;
+            const int offsets[] = { 0, 4, 2, 1 };
+            const int jumps[] = { 8, 8, 4, 2 };
+            const int passes = frame->Interlace ? 4 : 1;
+            for (int pass = 0; pass < passes; ++pass)
+            {
+                const int jump = frame->Interlace ? jumps[pass] : 1;
+                for (int y = offsets[pass]; y < frame->Height; y += jump)
+                {
+                    const int screen_y = frame->Top + y;
+                    unsigned char *out = NULL;
+                    if (screen_y % step == 0 && first < frame->Width)
+                        out = pixels + 3 * ((size_t) (screen_y / step) * output_w + sample_x);
+                    if (!read_gif_row(gif, map, row, out, frame->Width, first, step))
+                        goto cleanup;
+                }
+            }
+            found_image = 1;
+        }
+        else if (record == EXTENSION_RECORD_TYPE)
+        {
+            int code;
+            GifByteType *extension;
+            if (DGifGetExtension(gif, &code, &extension) == GIF_ERROR)
+                goto cleanup;
+            while (extension != NULL)
+                if (DGifGetExtensionNext(gif, &extension) == GIF_ERROR) goto cleanup;
+        }
+    } while (record != TERMINATE_RECORD_TYPE);
+    ok = found_image;
 
-    /* Lets dump it - set the global variables required and do it: */
-    BackGround = GifFile->SBackGroundColor;
-    ColorMap = (GifFile->Image.ColorMap
-		? GifFile->Image.ColorMap
-		: GifFile->SColorMap);
-    if (ColorMap == NULL) {
-	fprintf(stderr, "Gif Image does not have a colormap\n");
-	return(0);
-    }
-
-    *width = GifFile->SWidth;
-    *height = GifFile->SHeight;
-
-    rgb[0] = malloc(3 * *width * *height);
-    if (rgb[0] == NULL)
-    {
-	fprintf(stderr, "Can't allocate memory for GIF file.\n");
-	return(0);
-    }
-
-    BufferP = rgb[0];
-    
-    for (i = 0; i < *height; i++) {
-	GifRow = ScreenBuffer[i];
-	for (j = 0; j < *width; j++) {
-	    ColorMapEntry = &ColorMap->Colors[GifRow[j]];
-	    *BufferP++ = ColorMapEntry->Red;
-	    *BufferP++ = ColorMapEntry->Green;
-	    *BufferP++ = ColorMapEntry->Blue;
-	}
-    }
-    
+cleanup:
 #if GIFLIB_MAJOR >= 5
-    if (DGifCloseFile(GifFile, NULL) == GIF_ERROR) {
+    if (DGifCloseFile(gif, NULL) == GIF_ERROR) ok = 0;
 #else
-    if (DGifCloseFile(GifFile) == GIF_ERROR) {
+    if (DGifCloseFile(gif) == GIF_ERROR) ok = 0;
 #endif
-	return(0);
+    free(row);
+    if (ok)
+    {
+        *width = output_w;
+        *height = output_h;
+        *rgb = pixels;
     }
-
-    return(1);
+    else free(pixels);
+    return ok;
 }
 
 enum { ExpNumOfColors = 8 };

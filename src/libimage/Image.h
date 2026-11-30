@@ -21,7 +21,9 @@ class Image
     int Height() const { return(height_); };
     void Quality(const int q) { quality_ = q; };
 
-    bool Read(const char *filename);
+    // Optional target size permits exact decode-time reduction. If the codec
+    // cannot match Resize exactly, Read still returns the original size.
+    bool Read(const char *filename, int targetWidth = 0, int targetHeight = 0);
     bool Write(const char *filename);
 
     bool Crop(const int x0, const int y0, const int x1, const int y1);
