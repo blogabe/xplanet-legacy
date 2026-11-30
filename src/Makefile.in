@@ -233,6 +233,10 @@ DIST_SUBDIRS = $(SUBDIRS)
 am__DIST_COMMON = $(srcdir)/Makefile.in $(top_srcdir)/depcomp \
 	$(top_srcdir)/mkinstalldirs
 DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
+EXTRA_DIST = XplanetDesktop.swift
+SWIFTC = @SWIFTC@
+SWIFTFLAGS = @SWIFTFLAGS@
+SWIFT_TARGET = @SWIFT_TARGET@
 am__relativize = \
   dir0=`pwd`; \
   sed_first='s,^\([^/]*\)/.*$$,\1,'; \
@@ -938,3 +942,22 @@ uninstall-am: uninstall-binPROGRAMS
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
 .NOEXPORT:
+
+@HAVE_DESKTOP_LAYER_TRUE@all-am: all-local
+
+@HAVE_DESKTOP_LAYER_TRUE@install-exec-am: install-exec-local
+
+@HAVE_DESKTOP_LAYER_TRUE@uninstall-am: uninstall-local
+
+@HAVE_DESKTOP_LAYER_TRUE@clean-am: clean-local
+
+@HAVE_DESKTOP_LAYER_TRUE@all-local: xplanet-desktop
+@HAVE_DESKTOP_LAYER_TRUE@install-exec-local: xplanet-desktop
+@HAVE_DESKTOP_LAYER_TRUE@	$(MKDIR_P) "$(DESTDIR)$(bindir)"
+@HAVE_DESKTOP_LAYER_TRUE@	$(INSTALL_PROGRAM) xplanet-desktop "$(DESTDIR)$(bindir)/xplanet-desktop"
+@HAVE_DESKTOP_LAYER_TRUE@uninstall-local:
+@HAVE_DESKTOP_LAYER_TRUE@	rm -f "$(DESTDIR)$(bindir)/xplanet-desktop"
+@HAVE_DESKTOP_LAYER_TRUE@clean-local:
+@HAVE_DESKTOP_LAYER_TRUE@	rm -rf xplanet-desktop .swift-module-cache
+@HAVE_DESKTOP_LAYER_TRUE@xplanet-desktop: $(srcdir)/XplanetDesktop.swift Makefile
+@HAVE_DESKTOP_LAYER_TRUE@	"$(SWIFTC)" -target "$(SWIFT_TARGET)" $(SWIFTFLAGS) -module-cache-path .swift-module-cache -O "$<" -o "$@"

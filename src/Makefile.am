@@ -74,3 +74,18 @@ xplanet_LDADD =	libannotate/libannotate.a		\
 		@GRAPHICS_LIBS@ @CSPICE_LIBS@ @X_LIBS@ 	\
 		@XSS_LIBS@ @FREETYPE_LIBS@ @AQUA_LIBS@ 	\
 		@LIBICONV@ @LIBCHARSET@
+
+EXTRA_DIST = XplanetDesktop.swift
+
+if HAVE_DESKTOP_LAYER
+all-local: xplanet-desktop
+install-exec-local: xplanet-desktop
+	$(MKDIR_P) "$(DESTDIR)$(bindir)"
+	$(INSTALL_PROGRAM) xplanet-desktop "$(DESTDIR)$(bindir)/xplanet-desktop"
+uninstall-local:
+	rm -f "$(DESTDIR)$(bindir)/xplanet-desktop"
+clean-local:
+	rm -rf xplanet-desktop .swift-module-cache
+xplanet-desktop: $(srcdir)/XplanetDesktop.swift Makefile
+	"$(SWIFTC)" -target "$(SWIFT_TARGET)" $(SWIFTFLAGS) -module-cache-path .swift-module-cache -O "$<" -o "$@"
+endif

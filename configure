@@ -678,6 +678,11 @@ LIBCHARSET
 LTLIBICONV
 LIBICONV
 CSPICE_LIBS
+HAVE_DESKTOP_LAYER_FALSE
+HAVE_DESKTOP_LAYER_TRUE
+SWIFT_TARGET
+SWIFTFLAGS
+SWIFTC
 GRAPHICS_LIBS
 OBJCFLAGS
 OBJC
@@ -819,6 +824,7 @@ with_jpeg
 with_png
 with_pnm
 with_tiff
+enable_desktop_layer
 with_cspice
 with_libiconv_prefix
 with_map_extension
@@ -840,7 +846,9 @@ PKG_CONFIG
 FREETYPE2_CFLAGS
 FREETYPE2_LIBS
 PANGOFT2_CFLAGS
-PANGOFT2_LIBS'
+PANGOFT2_LIBS
+SWIFTC
+SWIFTFLAGS'
 
 
 # Initialize some variables set by options.
@@ -1478,6 +1486,7 @@ Optional Features:
                           do not reject slow dependency extractors
   --disable-dependency-tracking
                           speeds up one-time build
+  --enable-desktop-layer  build the experimental macOS desktop helper (default: no)
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -1520,6 +1529,9 @@ Some influential environment variables:
               C compiler flags for PANGOFT2, overriding pkg-config
   PANGOFT2_LIBS
               linker flags for PANGOFT2, overriding pkg-config
+
+  SWIFTC      Swift compiler used to build xplanet-desktop
+  SWIFTFLAGS  extra Swift compiler flags
 
 Use these variables to override the choices made by `configure' or to help
 it to find libraries and programs with nonstandard names/locations.
@@ -7548,6 +7560,60 @@ fi
 
 
 
+# Check whether --enable-desktop-layer was given.
+if test ${enable_desktop_layer+y}; then
+    enableval=$enable_desktop_layer
+else
+    enable_desktop_layer=no
+fi
+case "$enable_desktop_layer" in
+    yes|no) ;;
+    *) as_fn_error $? "--enable-desktop-layer accepts yes or no" "$LINENO" 5 ;;
+esac
+SWIFT_TARGET=
+if test "$enable_desktop_layer" = yes; then
+    case "$host_os" in
+        darwin*) ;;
+        *) as_fn_error $? "the desktop helper requires native macOS" "$LINENO" 5 ;;
+    esac
+    if test "$have_png" != yes || test "$cross_compiling" != no; then
+        as_fn_error $? "the desktop helper requires a native macOS build with PNG support" "$LINENO" 5
+    fi
+    if test -z "$SWIFTC"; then
+        SWIFTC=$(command -v swiftc)
+    fi
+    if test -z "$SWIFTC"; then
+        as_fn_error $? "swiftc is required to build the desktop helper" "$LINENO" 5
+    fi
+    case "$host_cpu" in
+        aarch64) swift_cpu=arm64 ;;
+        *) swift_cpu=$host_cpu ;;
+    esac
+    SWIFT_TARGET="$swift_cpu-apple-macos${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+    cat > conftest.swift <<'END_SWIFT'
+import AppKit
+import ImageIO
+import CryptoKit
+import zlib
+MainActor.assumeIsolated { print(NSApp as Any) }
+END_SWIFT
+    swift_works=no
+    if "$SWIFTC" -target "$SWIFT_TARGET" $SWIFTFLAGS -module-cache-path conftest-desktop-cache conftest.swift -o conftest-desktop >&5 2>&1; then
+        swift_works=yes
+    fi
+    rm -rf conftest.swift conftest-desktop conftest-desktop-cache
+    if test "$swift_works" != yes; then
+        as_fn_error $? "swiftc cannot build the desktop helper; see config.log" "$LINENO" 5
+    fi
+fi
+if test "$enable_desktop_layer" = yes; then
+    HAVE_DESKTOP_LAYER_TRUE=
+    HAVE_DESKTOP_LAYER_FALSE='#'
+else
+    HAVE_DESKTOP_LAYER_TRUE='#'
+    HAVE_DESKTOP_LAYER_FALSE=
+fi
+
 # Check whether --with-cspice was given.
 if test ${with_cspice+y}
 then :
@@ -8541,6 +8607,10 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${am__fastdepOBJC_TRUE}" && test -z "${am__fastdepOBJC_FALSE}"; then
   as_fn_error $? "conditional \"am__fastdepOBJC\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
+if test -z "${HAVE_DESKTOP_LAYER_TRUE}" && test -z "${HAVE_DESKTOP_LAYER_FALSE}"; then
+  as_fn_error $? "conditional \"HAVE_DESKTOP_LAYER\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${HAVE_CSPICE_TRUE}" && test -z "${HAVE_CSPICE_FALSE}"; then

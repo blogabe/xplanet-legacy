@@ -65,6 +65,55 @@ AC_USE_MACAQUA
 
 AC_FIND_GRAPHICS_LIBS
 
+AC_ARG_ENABLE([desktop-layer],
+    [AS_HELP_STRING([--enable-desktop-layer],
+                    [build the experimental macOS desktop helper (default: no)])],
+    [], [enable_desktop_layer=no])
+AC_ARG_VAR([SWIFTC], [Swift compiler used to build xplanet-desktop])
+AC_ARG_VAR([SWIFTFLAGS], [extra Swift compiler flags])
+case "$enable_desktop_layer" in
+    yes|no) ;;
+    *) AC_MSG_ERROR([--enable-desktop-layer accepts yes or no]) ;;
+esac
+SWIFT_TARGET=
+if test "$enable_desktop_layer" = yes; then
+    case "$host_os" in
+        darwin*) ;;
+        *) AC_MSG_ERROR([the desktop helper requires native macOS]) ;;
+    esac
+    if test "$have_png" != yes || test "$cross_compiling" != no; then
+        AC_MSG_ERROR([the desktop helper requires a native macOS build with PNG support])
+    fi
+    if test -z "$SWIFTC"; then
+        SWIFTC=$(command -v swiftc)
+    fi
+    if test -z "$SWIFTC"; then
+        AC_MSG_ERROR([swiftc is required to build the desktop helper])
+    fi
+    case "$host_cpu" in
+        aarch64) swift_cpu=arm64 ;;
+        *) swift_cpu=$host_cpu ;;
+    esac
+    SWIFT_TARGET="$swift_cpu-apple-macos${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+    cat > conftest.swift <<'END_SWIFT'
+import AppKit
+import ImageIO
+import CryptoKit
+import zlib
+MainActor.assumeIsolated { print(NSApp as Any) }
+END_SWIFT
+    swift_works=no
+    if "$SWIFTC" -target "$SWIFT_TARGET" $SWIFTFLAGS -module-cache-path conftest-desktop-cache conftest.swift -o conftest-desktop >&AS_LOG_FD 2>&1; then
+        swift_works=yes
+    fi
+    rm -rf conftest.swift conftest-desktop conftest-desktop-cache
+    if test "$swift_works" != yes; then
+        AC_MSG_ERROR([swiftc cannot build the desktop helper; see config.log])
+    fi
+fi
+AC_SUBST([SWIFT_TARGET])
+AM_CONDITIONAL([HAVE_DESKTOP_LAYER], [test "$enable_desktop_layer" = yes])
+
 AC_FIND_CSPICE
 
 if test "$have_aqua" = no; then
