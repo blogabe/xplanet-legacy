@@ -1,0 +1,42 @@
+name: Portable renderer smoke test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            profile: headless
+          - runner: macos-26
+            profile: headless
+          - runner: macos-26
+            profile: cspice
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y build-essential pkgconf libgif-dev libjpeg-dev libpng-dev libtiff-dev libfreetype-dev
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        env:
+          PROFILE: ${{ matrix.profile }}
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew install pkgconf freetype giflib jpeg-turbo libpng libtiff
+          if [ "$PROFILE" = cspice ]; then brew install cspice; fi
+      - name: Build and smoke test
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: sh tests/portable-smoke.sh "$PROFILE"
