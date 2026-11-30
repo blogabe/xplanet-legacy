@@ -938,3 +938,14 @@ uninstall-am: uninstall-binPROGRAMS
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
 .NOEXPORT:
+
+@HAVE_AQUA_TRUE@# Link a test-only renderer; the stub object resolves platform calls before
+@HAVE_AQUA_TRUE@# libdisplay can pull in its real wallpaper setters.
+@HAVE_AQUA_TRUE@check-local:
+@HAVE_AQUA_TRUE@	@set -e; \
+@HAVE_AQUA_TRUE@	  tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/xplanet-wallpaper-test.XXXXXX"); \
+@HAVE_AQUA_TRUE@	  trap 'rm -rf -- "$$tmp"' EXIT; \
+@HAVE_AQUA_TRUE@	  trap 'exit 1' HUP INT TERM; \
+@HAVE_AQUA_TRUE@	  $(CXXCOMPILE) -c "$(abs_top_srcdir)/tests/wallpaper_stub.cpp" -o "$$tmp/wallpaper-stub.o"; \
+@HAVE_AQUA_TRUE@	  $(CXXLINK) -o "$$tmp/renderer" $(xplanet_OBJECTS) "$$tmp/wallpaper-stub.o" $(xplanet_LDADD) $(LIBS); \
+@HAVE_AQUA_TRUE@	  $(SHELL) "$(abs_top_srcdir)/tests/check-wallpaper.sh" "$$tmp/renderer" "$(abs_top_srcdir)/xplanet"

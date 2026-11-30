@@ -499,6 +499,15 @@ the globe is rotated and then projected, if that helps you visualize
 what to expect.
 
 .TP
+.B \-wallpaper_backend appkit|finder
+For Aqua wallpaper, select the desktop publisher. Finder remains the default.
+AppKit publishes to the main display in the logged-in GUI session without
+Finder Apple Events. It cannot be combined with \-fork for desktop publishing.
+There is no automatic fallback. This option does not affect \-output.
+A rejected wallpaper publish returns failure for finite runs and retries at the
+usual cadence for continuous runs, without running the failed frame's post hook.
+
+.TP
 .B \-save_desktop_file
 On Microsoft Windows and Mac OS X, xplanet creates an intermediate
 image file which is used to set the desktop.  This file will be

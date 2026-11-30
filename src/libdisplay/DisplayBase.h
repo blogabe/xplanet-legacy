@@ -35,6 +35,7 @@ public:
     void getPixel(const int x, const int y, unsigned char pixel[3]) const;
 
     virtual void renderImage(PlanetProperties *planetProperties[]) = 0;
+    virtual bool WallpaperPublishSucceeded() const { return true; }
 
     const std::string & Font() const { return(textRenderer_->Font()); };
     int FontSize() const { return(textRenderer_->FontSize()); };
