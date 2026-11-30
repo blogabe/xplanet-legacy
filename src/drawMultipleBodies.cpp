@@ -450,14 +450,14 @@ drawMultipleBodies(DisplayBase *display, Planet *target,
         // Draw the grid
         if (currentProperties->Grid())
         {
-            const double grid1 = currentProperties->Grid1();
-            const double grid2 = currentProperties->Grid2();
+            double majorStep, minorStep;
+            currentProperties->GridSteps(majorStep, minorStep);
             const unsigned char *color = currentProperties->GridColor();
-            for (double lat = -M_PI_2; lat <= M_PI_2; lat += M_PI_2/grid1)
+            for (double lat = -M_PI_2; lat <= M_PI_2; lat += majorStep)
             {
                 const double radius = current_planet->Radius(lat);
 
-                for (double lon = -M_PI; lon <= M_PI; lon += M_PI_2/(grid1 * grid2))
+                for (double lon = -M_PI; lon <= M_PI; lon += minorStep)
                 {
                     double X, Y, Z;
                     sphericalToPixel(lat, lon, 
@@ -467,11 +467,11 @@ drawMultipleBodies(DisplayBase *display, Planet *target,
                 }
             }
                 
-            for (double lat = -M_PI_2; lat <= M_PI_2; lat += M_PI_2/(grid1 * grid2))
+            for (double lat = -M_PI_2; lat <= M_PI_2; lat += minorStep)
             {
                 const double radius = current_planet->Radius(lat);
 
-                for (double lon = -M_PI; lon <= M_PI; lon += M_PI_2/grid1)
+                for (double lon = -M_PI; lon <= M_PI; lon += majorStep)
                 {
                     double X, Y, Z;
                     sphericalToPixel(lat, lon, 

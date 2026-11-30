@@ -13,6 +13,7 @@ using namespace std;
 #include "findFile.h"
 #include "keywords.h"
 #include "Options.h"
+#include "OrbitMath.h"
 #include "parse.h"
 #include "PlanetProperties.h"
 #include "Satellite.h"
@@ -243,10 +244,9 @@ readSatelliteFile(const char *line, Planet *planet,
             checkLocale(LC_NUMERIC, "");
             break;
         case THICKNESS:
-            sscanf(returnString, "%d", &thickness);
-            if (thickness < 1)
+            if (!readArcThickness(returnString, thickness))
             {
-                xpWarn("thickness must be positive.\n", 
+                xpWarn("thickness must be a positive integer.\n",
                        __FILE__, __LINE__);
                 syntaxError = true;
             }
@@ -266,10 +266,9 @@ readSatelliteFile(const char *line, Planet *planet,
 
             if (syntaxError) break;
 
-            if (!sscanf(++ptr, "%d,%d,%d", &trailStart, &trailEnd,
-                        &trailInterval) == 3)
+            if (!parseTrailWindow(ptr + 1, 1000000, 1, trailStart, trailEnd, trailInterval))
             {
-                xpWarn("Need four values for trail{}!\n", 
+                xpWarn("trail{} requires a type, an ordered start and end, and a positive interval, within supported trail limits.\n",
                        __FILE__, __LINE__);
                 syntaxError = true;
             }
@@ -291,7 +290,6 @@ readSatelliteFile(const char *line, Planet *planet,
                     syntaxError = true;
                     break;
                 }
-                if (trailInterval < 1) trailInterval = 1;
             }
         }
         break;

@@ -32,6 +32,7 @@ extern char **environ;
 #endif
 
 #include "Options.h"
+#include "OrbitMath.h"
 #include "xpUtil.h"
 
 void 
@@ -48,6 +49,20 @@ xpExit(const string &message, const char *file, const int line)
 #endif
 
     exit(EXIT_FAILURE);
+}
+
+bool
+readArcThickness(const char *text, int &thickness)
+{
+    // Keep the legacy integer-prefix syntax used by the CLI and annotation
+    // files. strtol saturates on overflow, unlike scanf's int conversion.
+    if (text == NULL) return false;
+    char *end = NULL;
+    const long value = strtol(text, &end, 10);
+    if (end == text || value < 1) return false;
+    thickness = value > MAX_ARC_THICKNESS
+        ? MAX_ARC_THICKNESS : static_cast<int>(value);
+    return true;
 }
 
 RecordStatus
@@ -199,11 +214,7 @@ ndot(const double a[3], const double b[3])
 double
 normalize(double a[3])
 {
-    const double length = dot(a, a);
-    if (length > 0)
-        for (int i = 0; i < 3; i++) a[i] /= length;
-
-    return(length);
+    return normalizeVector(a);
 }
 
 void
@@ -633,15 +644,7 @@ calcGreatArc(const double lat1, const double lon1,
 double
 kepler(const double e, double M)
 {
-    double E = M = fmod(M, TWO_PI);
-    double delta = 1;
-
-    while (fabs(delta) > 1E-10)
-    {
-        delta = (M + e * sin(E) - E)/(1 - e * cos(E));
-        E += delta;
-    }
-    return(E);
+    return ellipticAnomaly(e, fmod(M, TWO_PI));
 }
 
 //  Precess rectangular coordinates in B1950 frame to J2000 using

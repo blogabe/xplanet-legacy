@@ -20,6 +20,8 @@ const double AU_to_km = 149597870.66;
 const double FAR_DISTANCE = 1e6;
 
 const int MAX_LINE_LENGTH = 512;
+constexpr int MAX_ARC_THICKNESS = 128;
+bool readArcThickness(const char *text, int &thickness);
 
 enum class RecordStatus { End, Valid, Invalid };
 RecordStatus readBoundedRecord(std::istream &input, char *line, size_t size,

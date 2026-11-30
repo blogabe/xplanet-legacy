@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 using namespace std;
@@ -9,6 +10,7 @@ using namespace std;
 #include "Options.h"
 #include "PlanetProperties.h"
 #include "xpDefines.h"
+#include "xpUtil.h"
 
 PlanetProperties::PlanetProperties(const body index)
     : index_(index), 
@@ -74,6 +76,26 @@ PlanetProperties::PlanetProperties(const body index)
 
 PlanetProperties::~PlanetProperties()
 {
+}
+
+void
+PlanetProperties::GridSteps(double &majorStep, double &minorStep) const
+{
+    // A zero density historically leaves only the starting sample on that
+    // axis. Keep that behavior without dividing by zero.
+    majorStep = grid1_ > 0 ? M_PI_2 / grid1_ : numeric_limits<double>::infinity();
+    minorStep = numeric_limits<double>::infinity();
+    if (grid1_ <= 0 || grid2_ <= 0) return;
+
+    // Across the latitude and longitude sweeps, the number of candidates
+    // including both endpoints is at most
+    // (2*g+1)*(4*g*d+1) + (2*g*d+1)*(4*g+1), where g=grid1 and d=grid2.
+    // Reduce only the minor density; the maximum grid1 (90) with the
+    // default grid2 (15) still fits. Do not change the sampling loop.
+    constexpr int sampleBudget = 2100000;
+    const int g = grid1_;
+    const int maxDensity = (sampleBudget - 6*g - 2) / (g * (16*g + 6));
+    minorStep = M_PI_2 / (static_cast<double>(g) * min(grid2_, maxDensity));
 }
 
 PlanetProperties &

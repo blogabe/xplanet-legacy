@@ -901,15 +901,9 @@ Options::parseArgs(int argc, char **argv)
             break;
         case THICKNESS:
         {
-            int thickness;
-            sscanf(optarg, "%d", &thickness);
-            if (thickness > 0)
+            if (!readArcThickness(optarg, arcThickness_))
             {
-                arcThickness_ = thickness;
-            }
-            else
-            {
-                xpWarn("thickness must be positive.\n", 
+                xpWarn("thickness must be a positive integer.\n",
                        __FILE__, __LINE__);
             }
         }
