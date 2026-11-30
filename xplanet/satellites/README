@@ -10,7 +10,8 @@ For a marker list named tracked, supply one of these companions:
 Xplanet looks for orbit files in the current directory, then along the
 normal search path, regardless of where the marker list was found. If both
 formats exist in the same directory, TLE takes precedence. A bundled TLE
-does not override a TLE or CSV in a higher-priority directory.
+does not override a TLE or CSV in a higher-priority directory. Use -validate to see
+which orbit file was selected.
 
 The bundled iss.tle is historical, not live. CelesTrak does not offer TLEs
 for newly assigned six-digit catalog numbers since the five-digit range
@@ -30,7 +31,9 @@ four-digit year. Its orbital model is SGP4 for Earth in TEME. CelesTrak
 may omit these metadata fields because the values are implicit. This
 reader is for GP CSV; OMM XML, KVN, JSON and non-SGP4 element theories
 are not supported. If an ID appears more than once in a CSV, rendering
-uses the first valid row and reports the duplicate.
+uses the first valid row and reports the duplicate. Use -validate as
+the first argument to identify companion or catalog-ID errors without
+rendering a frame.
 
 A sample TLE entry for the International Space Station looks like
 this:

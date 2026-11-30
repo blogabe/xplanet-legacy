@@ -103,8 +103,8 @@ CONFIG_CLEAN_VPATH_FILES =
 am__installdirs = "$(DESTDIR)$(bindir)"
 PROGRAMS = $(bin_PROGRAMS)
 am__xplanet_SOURCES_DIST = Map.cpp Map.h MapReduction.h OrbitMath.h \
-	Options.cpp Options.h Omm.h Omm.cpp \
-	PlanetProperties.h PlanetProperties.cpp \
+	Options.cpp Options.h Omm.h Omm.cpp SceneValidation.h \
+	SceneValidation.cpp PlanetProperties.h PlanetProperties.cpp \
 	Ring.cpp Ring.h Satellite.h Satellite.cpp Separation.h \
 	Separation.cpp View.cpp View.h body.h buildPlanetMap.h \
 	buildPlanetMap.cpp createMap.h createMap.cpp \
@@ -118,7 +118,7 @@ am__xplanet_SOURCES_DIST = Map.cpp Map.h MapReduction.h OrbitMath.h \
 	xplanet.cpp ParseGeom.c ParseGeom.h
 @HAVE_LIBX11_FALSE@am__objects_1 = ParseGeom.$(OBJEXT)
 am_xplanet_OBJECTS = Map.$(OBJEXT) Options.$(OBJEXT) Omm.$(OBJEXT) \
-	PlanetProperties.$(OBJEXT) \
+	SceneValidation.$(OBJEXT) PlanetProperties.$(OBJEXT) \
 	Ring.$(OBJEXT) Satellite.$(OBJEXT) Separation.$(OBJEXT) \
 	View.$(OBJEXT) buildPlanetMap.$(OBJEXT) createMap.$(OBJEXT) \
 	drawMultipleBodies.$(OBJEXT) drawProjection.$(OBJEXT) \
@@ -155,7 +155,7 @@ am__maybe_remake_depfiles = depfiles
 am__depfiles_remade = ./$(DEPDIR)/Map.Po ./$(DEPDIR)/Omm.Po \
 	./$(DEPDIR)/Options.Po ./$(DEPDIR)/ParseGeom.Po \
 	./$(DEPDIR)/PlanetProperties.Po ./$(DEPDIR)/Ring.Po \
-	./$(DEPDIR)/Satellite.Po \
+	./$(DEPDIR)/Satellite.Po ./$(DEPDIR)/SceneValidation.Po \
 	./$(DEPDIR)/Separation.Po ./$(DEPDIR)/View.Po \
 	./$(DEPDIR)/buildPlanetMap.Po ./$(DEPDIR)/createMap.Po \
 	./$(DEPDIR)/drawMultipleBodies.Po \
@@ -402,6 +402,8 @@ xplanet_SOURCES = \
 	Options.h		\
 	Omm.h			\
 	Omm.cpp			\
+	SceneValidation.h	\
+	SceneValidation.cpp	\
 	PlanetProperties.h	\
 	PlanetProperties.cpp	\
 	Ring.cpp		\
@@ -554,6 +556,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/PlanetProperties.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/Ring.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/Satellite.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/SceneValidation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/Separation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/View.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/buildPlanetMap.Po@am__quote@ # am--include-marker
@@ -815,7 +818,7 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/PlanetProperties.Po
 	-rm -f ./$(DEPDIR)/Ring.Po
 	-rm -f ./$(DEPDIR)/Satellite.Po
-	-rm -f
+	-rm -f ./$(DEPDIR)/SceneValidation.Po
 	-rm -f ./$(DEPDIR)/Separation.Po
 	-rm -f ./$(DEPDIR)/View.Po
 	-rm -f ./$(DEPDIR)/buildPlanetMap.Po
@@ -888,7 +891,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/PlanetProperties.Po
 	-rm -f ./$(DEPDIR)/Ring.Po
 	-rm -f ./$(DEPDIR)/Satellite.Po
-	-rm -f
+	-rm -f ./$(DEPDIR)/SceneValidation.Po
 	-rm -f ./$(DEPDIR)/Separation.Po
 	-rm -f ./$(DEPDIR)/View.Po
 	-rm -f ./$(DEPDIR)/buildPlanetMap.Po

@@ -18,6 +18,7 @@ using namespace std;
 #include "PlanetProperties.h"
 #include "Omm.h"
 #include "Satellite.h"
+#include "SceneValidation.h"
 #include "sphericalToPixel.h"
 #include "View.h"
 #include "xpUtil.h"
@@ -527,11 +528,13 @@ readSatelliteOrbitFile(const string &name, vector<Satellite> &satellites)
     {
         const string message = "Can't load satellite orbit file " + name + ".tle or "
                                + name + ".omm.csv.\n";
-        xpWarn(message, __FILE__, __LINE__);
+        if (SceneValidation::active()) SceneValidation::requiredResourceError(message);
+        else xpWarn(message, __FILE__, __LINE__);
         return false;
     }
 
     const bool csv = orbitFile.compare(orbitFile.size() - 4, 4, ".csv") == 0;
+    SceneValidation::satelliteOrbitSource(name, orbitFile, csv ? "OMM CSV" : "TLE");
     ifstream inFile(orbitFile.c_str());
     if (csv)
     {
@@ -540,10 +543,16 @@ readSatelliteOrbitFile(const string &name, vector<Satellite> &satellites)
         omm::readCsv(inFile, records, diagnostics);
         for (const auto &d : diagnostics)
         {
+            SceneValidation::Location location(orbitFile, d.line);
             ostringstream warning;
-            warning << orbitFile << ':' << d.line << ": ";
+            if (!SceneValidation::active()) warning << orbitFile << ':' << d.line << ": ";
             warning << d.message << '\n';
             xpWarn(warning.str(), __FILE__, __LINE__);
+        }
+        if (records.empty() && SceneValidation::active())
+        {
+            SceneValidation::Location location(orbitFile);
+            SceneValidation::requiredResourceError("No usable OMM orbital records found.");
         }
         for (const auto &entry : records)
             satellites.emplace_back(entry.elements, entry.name, orbitFile);
@@ -557,13 +566,15 @@ readSatelliteOrbitFile(const string &name, vector<Satellite> &satellites)
     bool haveFirst = false;
     const auto badTle = [&](size_t lineNumber, const char *message)
     {
+        SceneValidation::Location location(orbitFile, lineNumber);
         ostringstream error;
-        error << orbitFile << ':' << lineNumber << ": ";
+        if (!SceneValidation::active()) error << orbitFile << ':' << lineNumber << ": ";
         error << message << '\n';
         xpWarn(error.str(), __FILE__, __LINE__);
     };
     for (;;)
     {
+        SceneValidation::Location location(orbitFile, number + 1);
         const auto status = readBoundedRecord(inFile, line, sizeof(line), orbitFile, number);
         if (status == RecordStatus::End) break;
         if (status == RecordStatus::Invalid)
@@ -612,7 +623,9 @@ readSatelliteOrbitFile(const string &name, vector<Satellite> &satellites)
     if (satellites.size() == start)
     {
         const string message = "No usable TLE orbital records found.\n";
-        xpWarn(orbitFile + ": " + message, __FILE__, __LINE__);
+        const SceneValidation::Location location(orbitFile);
+        if (SceneValidation::active()) SceneValidation::requiredResourceError(message);
+        else xpWarn(orbitFile + ": " + message, __FILE__, __LINE__);
         return false;
     }
     return true;

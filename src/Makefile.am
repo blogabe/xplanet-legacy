@@ -20,6 +20,8 @@ xplanet_SOURCES = \
 	Options.h		\
 	Omm.h			\
 	Omm.cpp			\
+	SceneValidation.h	\
+	SceneValidation.cpp	\
 	PlanetProperties.h	\
 	PlanetProperties.cpp	\
 	Ring.cpp		\
