@@ -10,9 +10,11 @@ class DisplayOutput : public DisplayBase
     virtual ~DisplayOutput();
 
     void renderImage(PlanetProperties *planetProperties[]);
+    bool framePublished() const { return framePublished_; }
 
  private:
     int quality_;
+    bool framePublished_;
 };
 
 #endif

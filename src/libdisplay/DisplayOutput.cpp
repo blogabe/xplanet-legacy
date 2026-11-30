@@ -14,7 +14,8 @@ using namespace std;
 
 #include "libimage/Image.h"
 
-DisplayOutput::DisplayOutput(const int tr) : DisplayBase(tr)
+DisplayOutput::DisplayOutput(const int tr)
+    : DisplayBase(tr), framePublished_(false)
 {
     Options *options = Options::getInstance();
     width_ = options->getWidth();
@@ -62,11 +63,13 @@ DisplayOutput::renderImage(PlanetProperties *planetProperties[])
 
     Image i(width_, height_, rgb_data, alpha);
     i.Quality(quality_);
-    if (!i.Write(outputFilename.c_str()))
+    framePublished_ = i.Write(outputFilename.c_str());
+    if (!framePublished_)
     {
         ostringstream errStr;
         errStr << "Can't create " << outputFilename << ".\n";
-        xpExit(errStr.str(), __FILE__, __LINE__);
+        xpWarn(errStr.str(), __FILE__, __LINE__);
+        return;
     }
 
     if (options->Verbosity() > 0)
