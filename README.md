@@ -1,11 +1,12 @@
 # Xplanet
 
 > **Xplanet 1.6.2 (C/C++ renderer).** The
-> [1.6.2 release](https://github.com/blogabe/xplanet-src/releases/tag/v1.6.2)
-> is the stable default in the
+> [1.6.2 release](https://github.com/blogabe/xplanet-legacy/releases/tag/v1.6.2)
+> remains available from the
 > [Homebrew tap](https://github.com/blogabe/homebrew-xplanet). For launcher
 > setup, display helpers, TotalMarker and the Configurator, see
-> [Xplanet](https://github.com/blogabe/Xplanet).
+> [Xplanet](https://github.com/blogabe/Xplanet). For the Rust renderer,
+> see [Xplanet Renderer](https://github.com/blogabe/xplanet-renderer).
 
 Xplanet is a command-line renderer for Earth, the planets and their moons.
 It combines surface maps with sunlight and shadows, and can draw labels,
