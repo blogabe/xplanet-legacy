@@ -51,3 +51,11 @@ nobase_dist_data_DATA = \
 	xplanet/stars/BSC
 
 EXTRA_DIST = xplanet.1 $(sources) tests/README.md tests/tle_catalog.c
+
+# Keep this focused offline test independent of the GUI and image codecs.
+check-local:
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' 0; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -I"$(srcdir)/src/libsgp4sdp4" \
+	  "$(srcdir)/tests/tle_catalog.c" "$(srcdir)"/src/libsgp4sdp4/sgp_*.c \
+	  "$(srcdir)/src/libsgp4sdp4/sgp4sdp4.c" -lm -o "$$tmp/tle-catalog"; \
+	"$$tmp/tle-catalog"

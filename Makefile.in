@@ -840,8 +840,16 @@ distcleancheck: distclean
 	  || { echo "ERROR: files left in build directory after distclean:" ; \
 	       $(distcleancheck_listfiles) ; \
 	       exit 1; } >&2
-check-am: all-am
+check-am: all-am check-local
 check: check-recursive
+# Keep this focused offline test independent of the GUI and image codecs.
+check-local:
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' 0; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -I"$(srcdir)/src/libsgp4sdp4" \
+	  "$(srcdir)/tests/tle_catalog.c" "$(srcdir)"/src/libsgp4sdp4/sgp_*.c \
+	  "$(srcdir)/src/libsgp4sdp4/sgp4sdp4.c" -lm -o "$$tmp/tle-catalog"; \
+	"$$tmp/tle-catalog"
+
 all-am: Makefile $(MANS) $(DATA) config.h
 installdirs: installdirs-recursive
 installdirs-am:
@@ -952,7 +960,7 @@ uninstall-man: uninstall-man1
 .MAKE: $(am__recursive_targets) all install-am install-strip
 
 .PHONY: $(am__recursive_targets) CTAGS GTAGS TAGS all all-am \
-	am--refresh check check-am clean clean-cscope clean-generic \
+	am--refresh check check-am check-local clean clean-cscope clean-generic \
 	cscope cscopelist-am ctags ctags-am dist dist-all dist-bzip2 \
 	dist-gzip dist-lzip dist-shar dist-tarZ dist-xz dist-zip \
 	dist-zstd distcheck distclean distclean-generic distclean-hdr \

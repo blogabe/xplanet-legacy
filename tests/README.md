@@ -1,6 +1,8 @@
 # Satellite TLE parser regression
 
-Build and run this focused, offline test from the source directory:
+Run `make check` after configuring the renderer. The focused offline test
+uses no desktop, optional image codecs, or external data. To run it
+without configuring, use this command from the source directory:
 
 ```sh
 tmp=$(mktemp -d)
