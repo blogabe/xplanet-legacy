@@ -6,7 +6,10 @@ ISS (ZARYA)
 2 25544  51.6394 213.7002 0007838 194.2620 314.2054 15.56596996165535
 
 Each line in satfile must begin with a satellite ID number (e.g. 25544
-for the ISS).  Each ID must exist in the associated TLE file. 
+for the ISS).  For TLE Alpha-5 IDs use the decoded decimal catalog
+number in this file and in norad selectors for -body, -origin, and
+-target (for example, 100057 for A0057).  Each ID must exist in the
+associated TLE file.
 
 Valid additional keywords are "align", "altcirc", "color", "font",
 "fontsize", "image", "position", "spacing", "thickness", "trail",

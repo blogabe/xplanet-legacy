@@ -6,9 +6,9 @@
 
 static void set_id(char line[80], const char *id)
 {
-    int sum = 0;
+    int i, sum = 0;
     memcpy(line + 2, id, 5);
-    for (int i = 0; i < 68; ++i)
+    for (i = 0; i < 68; ++i)
     {
         if (line[i] >= '0' && line[i] <= '9')
             sum += line[i] - '0';
@@ -19,23 +19,31 @@ static void set_id(char line[80], const char *id)
 }
 
 static void check_record(const char *first, const char *second, int expected,
-                         const char *name, const char *display)
+                         const char *name, const char *expected_name)
 {
     char lines[3][80] = {
         "Catalog fixture",
         "1 25544U 98067A   04005.51955591  .00019728  00000-0  19085-3 0  9701",
         "2 25544  51.6297  78.4979 0006431 344.6528 119.5204 15.66405366292649",
     };
-    tle_t sat = {0};
+    tle_t sat;
+    int result;
+    const size_t expected_bytes = strlen(expected_name) + 1;
+    memset(&sat, 0x5A, sizeof(sat));
+    sat.catnr = -1;
     snprintf(lines[0], sizeof(lines[0]), "%s", name);
     set_id(lines[1], first);
     set_id(lines[2], second);
-    int result = Get_Next_Tle_Set(lines, &sat);
+    result = Get_Next_Tle_Set(lines, &sat);
     if (expected > 0 ? result != 1 || sat.catnr != expected
-                     || strcmp(sat.sat_name, display) != 0 : result == 1)
+                     || expected_bytes > sizeof(sat.sat_name)
+                     || memcmp(sat.sat_name, expected_name, expected_bytes) != 0
+                     : result == 1)
     {
-        fprintf(stderr, "Catalog case %.5s/%.5s: status %d, ID %d (expected %d)\n",
-                first, second, result, sat.catnr, expected);
+        fprintf(stderr, "Catalog case %.5s/%.5s: status %d, ID %d (expected %d), "
+                "name \"%.*s\" (expected \"%s\")\n",
+                first, second, result, sat.catnr, expected, (int)sizeof(sat.sat_name),
+                sat.sat_name, expected_name);
         exit(EXIT_FAILURE);
     }
 }
@@ -58,9 +66,20 @@ int main(void)
     check_id("I0057", "I0057", 0);
     check_id("O0057", "O0057", 0);
     check_id("A0057", "A0058", 0);
+    check_id("00000", "00000", 0);
+    check_id("     ", "     ", 0);
+    check_id("a0057", "a0057", 0);
+    check_id("A 057", "A 057", 0);
+    check_id("1234X", "1234X", 0);
+    check_record("25544", "25544", 25544, "", "");
+    check_record("25544", "25544", 25544, "   \r\n", "");
     check_record("25544", "25544", 25544, "Station   \r\n", "Station");
     check_record("A0057", "A0057", 100057, "ABCDEFGHIJKLMNOPQRSTUVWXY",
                  "ABCDEFGHIJKLMNOPQRSTUVWXY");
+    check_record("A0057", "A0057", 100057, "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234",
+                 "ABCDEFGHIJKLMNOPQRSTUVWXY");
+    check_record("A0057", "A0057", 100057, "ABCDEFGHIJKLMNOPQRST     Z",
+                 "ABCDEFGHIJKLMNOPQRST");
     puts("TLE catalog ID and name cases passed");
     return EXIT_SUCCESS;
 }

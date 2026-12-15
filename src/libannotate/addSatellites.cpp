@@ -1,6 +1,9 @@
+#include <cerrno>
+#include <climits>
 #include <clocale>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -196,8 +199,13 @@ readSatelliteFile(const char *line, Planet *planet,
             break;
         case LATLON:
         {
-            int id;
-            sscanf(returnString, "%d", &id);
+            char *end;
+            errno = 0;
+            const long parsed = strtol(returnString, &end, 10);
+            if (end == returnString || *end != '\0' || errno == ERANGE
+                || parsed <= 0 || parsed > INT_MAX)
+                break;
+            const int id = static_cast<int>(parsed);
             vector<Satellite>::iterator ii = satelliteVector.begin();
             while (ii != satelliteVector.end())
             {

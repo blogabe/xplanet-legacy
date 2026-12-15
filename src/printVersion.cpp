@@ -81,4 +81,5 @@ printVersion()
 #ifdef HAVE_CSPICE
     cout << "\t" << tkvrsn_c( "TOOLKIT" ) << endl;
 #endif
+    cout << "\tTLE catalog IDs: Alpha-5\n";
 }
