@@ -7625,13 +7625,28 @@ printf "%s\n" "$as_me: WARNING: *** Xplanet will be built without SPICE support 
 fi
 
 
-if test "$with_pnm" = yes && test "$have_pnm" != yes; then
+if test -n "$with_freetype2" && test "$with_freetype2" != no && test "$have_freetype2" != yes; then
+  as_fn_error $? "--with-freetype2 requested but FreeType2 was not found through pkg-config" "$LINENO" 5
+fi
+if test -n "$with_gif" && test "$with_gif" != no && test "$have_gif" != yes; then
+  as_fn_error $? "--with-gif requested but GIF headers and library were not found" "$LINENO" 5
+fi
+if test -n "$with_jpeg" && test "$with_jpeg" != no && test "$have_jpeg" != yes; then
+  as_fn_error $? "--with-jpeg requested but JPEG headers and library were not found" "$LINENO" 5
+fi
+if test -n "$with_png" && test "$with_png" != no && test "$have_png" != yes; then
+  as_fn_error $? "--with-png requested but PNG headers and library were not found" "$LINENO" 5
+fi
+if test -n "$with_pnm" && test "$with_pnm" != no && test "$have_pnm" != yes; then
   as_fn_error $? "--with-pnm requested but Netpbm headers and library were not found" "$LINENO" 5
 fi
-if test "$with_pango" = yes && test "$have_pangoft2" != yes; then
+if test -n "$with_tiff" && test "$with_tiff" != no && test "$have_tiff" != yes; then
+  as_fn_error $? "--with-tiff requested but TIFF headers and library were not found" "$LINENO" 5
+fi
+if test -n "$with_pango" && test "$with_pango" != no && test "$have_pangoft2" != yes; then
   as_fn_error $? "--with-pango requested but PangoFT2 was not found through pkg-config" "$LINENO" 5
 fi
-if test "$with_cspice" = yes && test "$have_cspice" != yes; then
+if test -n "$with_cspice" && test "$with_cspice" != no && test "$have_cspice" != yes; then
   as_fn_error $? "--with-cspice requested but CSPICE headers and library were not found" "$LINENO" 5
 fi
 

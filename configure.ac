@@ -67,13 +67,28 @@ AC_FIND_GRAPHICS_LIBS
 
 AC_FIND_CSPICE
 
-if test "$with_pnm" = yes && test "$have_pnm" != yes; then
+if test -n "$with_freetype2" && test "$with_freetype2" != no && test "$have_freetype2" != yes; then
+  AC_MSG_ERROR([--with-freetype2 requested but FreeType2 was not found through pkg-config])
+fi
+if test -n "$with_gif" && test "$with_gif" != no && test "$have_gif" != yes; then
+  AC_MSG_ERROR([--with-gif requested but GIF headers and library were not found])
+fi
+if test -n "$with_jpeg" && test "$with_jpeg" != no && test "$have_jpeg" != yes; then
+  AC_MSG_ERROR([--with-jpeg requested but JPEG headers and library were not found])
+fi
+if test -n "$with_png" && test "$with_png" != no && test "$have_png" != yes; then
+  AC_MSG_ERROR([--with-png requested but PNG headers and library were not found])
+fi
+if test -n "$with_pnm" && test "$with_pnm" != no && test "$have_pnm" != yes; then
   AC_MSG_ERROR([--with-pnm requested but Netpbm headers and library were not found])
 fi
-if test "$with_pango" = yes && test "$have_pangoft2" != yes; then
+if test -n "$with_tiff" && test "$with_tiff" != no && test "$have_tiff" != yes; then
+  AC_MSG_ERROR([--with-tiff requested but TIFF headers and library were not found])
+fi
+if test -n "$with_pango" && test "$with_pango" != no && test "$have_pangoft2" != yes; then
   AC_MSG_ERROR([--with-pango requested but PangoFT2 was not found through pkg-config])
 fi
-if test "$with_cspice" = yes && test "$have_cspice" != yes; then
+if test -n "$with_cspice" && test "$with_cspice" != no && test "$have_cspice" != yes; then
   AC_MSG_ERROR([--with-cspice requested but CSPICE headers and library were not found])
 fi
 
