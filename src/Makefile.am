@@ -86,4 +86,6 @@ check-local:
 	  $(CXXCOMPILE) -c "$(abs_top_srcdir)/tests/wallpaper_stub.cpp" -o "$$tmp/wallpaper-stub.o"; \
 	  $(CXXLINK) -o "$$tmp/renderer" $(xplanet_OBJECTS) "$$tmp/wallpaper-stub.o" $(xplanet_LDADD) $(LIBS); \
 	  $(SHELL) "$(abs_top_srcdir)/tests/check-wallpaper.sh" "$$tmp/renderer" "$(abs_top_srcdir)/xplanet"
+else
+check-local:
 endif

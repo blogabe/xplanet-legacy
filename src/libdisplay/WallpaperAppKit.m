@@ -6,6 +6,12 @@ int SetWallpaperWithAppKit(const char *file, char *failure, size_t capacity)
 {
     @autoreleasepool
     {
+        if (file == NULL)
+        {
+            if (failure != NULL && capacity > 0)
+                snprintf(failure, capacity, "missing wallpaper path");
+            return 0;
+        }
         NSApplication *application = [NSApplication sharedApplication];
         [application setActivationPolicy:NSApplicationActivationPolicyProhibited];
 
@@ -13,7 +19,7 @@ int SetWallpaperWithAppKit(const char *file, char *failure, size_t capacity)
         for (NSScreen *screen in [NSScreen screens])
         {
             NSNumber *number = [[screen deviceDescription] objectForKey:@"NSScreenNumber"];
-            if ([number unsignedIntValue] == CGMainDisplayID())
+            if (number != nil && [number unsignedIntValue] == CGMainDisplayID())
             {
                 display = screen;
                 break;
@@ -22,13 +28,20 @@ int SetWallpaperWithAppKit(const char *file, char *failure, size_t capacity)
 
         if (display == nil)
         {
-            snprintf(failure, capacity, "no main display in the current GUI session");
+            if (failure != NULL && capacity > 0)
+                snprintf(failure, capacity, "no main display in the current GUI session");
             return 0;
         }
 
         NSURL *url = [NSURL fileURLWithFileSystemRepresentation:file
                                                     isDirectory:NO
                                                   relativeToURL:nil];
+        if (url == nil)
+        {
+            if (failure != NULL && capacity > 0)
+                snprintf(failure, capacity, "invalid wallpaper path");
+            return 0;
+        }
         NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
         NSDictionary *options = [workspace desktopImageOptionsForScreen:display];
         NSError *error = nil;
@@ -37,7 +50,8 @@ int SetWallpaperWithAppKit(const char *file, char *failure, size_t capacity)
             return 1;
 
         const char *detail = [[error localizedDescription] UTF8String];
-        snprintf(failure, capacity, "%s", detail ? detail : "request rejected");
+        if (failure != NULL && capacity > 0)
+            snprintf(failure, capacity, "%s", detail ? detail : "request rejected");
         return 0;
     }
 }

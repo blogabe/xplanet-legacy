@@ -24,15 +24,15 @@ publish(const char *backend, const char *file)
     const unsigned char png[] = {137, 'P', 'N', 'G', 13, 10, 26, 10};
     unsigned char header[sizeof(png)];
     FILE *image = fopen(file, "rb");
-    if (image == nullptr) _exit(74);
+    if (image == NULL) _exit(74);
     const size_t size = fread(header, 1, sizeof(header), image);
     if (fclose(image) || size != sizeof(header) || memcmp(header, png, sizeof(png)))
         _exit(74);
 
     const char *path = getenv("XPLANET_TEST_WALLPAPER_TRACE");
-    if (path == nullptr) _exit(75);
+    if (path == NULL) _exit(75);
     FILE *trace = fopen(path, "a");
-    if (trace == nullptr) _exit(75);
+    if (trace == NULL) _exit(75);
     const bool success = calls == 2;
     if (fprintf(trace, "%s-%s\t%s\n", backend, success ? "accept" : "reject", file) < 0
         || fclose(trace))

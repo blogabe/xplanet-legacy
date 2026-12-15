@@ -759,6 +759,7 @@ distdir-am: $(DISTFILES)
 	  fi; \
 	done
 check-am: all-am
+@HAVE_AQUA_TRUE@	$(MAKE) $(AM_MAKEFLAGS) check-local
 check: check-recursive
 all-am: Makefile $(PROGRAMS)
 installdirs: installdirs-recursive
@@ -918,7 +919,7 @@ uninstall-am: uninstall-binPROGRAMS
 .MAKE: $(am__recursive_targets) install-am install-strip
 
 .PHONY: $(am__recursive_targets) CTAGS GTAGS TAGS all all-am \
-	am--depfiles check check-am clean clean-binPROGRAMS \
+	am--depfiles check check-am check-local clean clean-binPROGRAMS \
 	clean-generic cscopelist-am ctags ctags-am distclean \
 	distclean-compile distclean-generic distclean-tags distdir dvi \
 	dvi-am html html-am info info-am install install-am \

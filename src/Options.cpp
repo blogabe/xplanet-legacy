@@ -253,7 +253,6 @@ Options::parseArgs(int argc, char **argv)
             {"random",         no_argument,       NULL, RANDOM},
             {"range",          required_argument, NULL, RANGE},
             {"rotate",         required_argument, NULL, ROTATE},
-            {"wallpaper_backend", required_argument, NULL, WALLPAPER_BACKEND},
             {"save_desktop_file", no_argument,    NULL, SAVE_DESKTOP_FILE},
             {"searchdir",      required_argument, NULL, SEARCHDIR},
             {"separation",     required_argument, NULL, SEPARATION},
@@ -274,6 +273,7 @@ Options::parseArgs(int argc, char **argv)
             // Preserve the old abbreviation of -wait.
             {"wa",             required_argument, NULL, WAIT},
             {"wait",           required_argument, NULL, WAIT},
+            {"wallpaper_backend", required_argument, NULL, WALLPAPER_BACKEND},
             {"window",         no_argument,       NULL, WINDOW},
             {"window-id",      required_argument, NULL, XWINID},
             {"window_title",   required_argument, NULL, WINDOWTITLE},
@@ -982,6 +982,11 @@ Options::parseArgs(int argc, char **argv)
             while (1)
             {
                 if (long_options[i].name == NULL) break;
+                if (!strcmp(long_options[i].name, "wa"))
+                {
+                    i++;
+                    continue;
+                }
                 printf("-%-20s", long_options[i].name);
                 if (long_options[i].has_arg) cout << " (needs argument)";
                 cout << endl;

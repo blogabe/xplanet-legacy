@@ -128,6 +128,8 @@ static OSStatus SetDesktopPicture(NSString *picturePath)
  */
 OSStatus SetDesktopPictureFromCharString(const char *file)
 {
+     if (file == NULL) return paramErr;
+
      NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 
      NSString *filePath = [NSString stringWithUTF8String: file];

@@ -79,7 +79,15 @@ main(int argc, char **argv)
     if (options->Fork())
     {
 #ifdef HAVE_AQUA
-        if (!options->FinderWallpaper() && options->DisplayMode() != OUTPUT
+        // An X11 window can use -fork; never run the AppKit publisher
+        // from a forked child. The Aqua implementation checks again
+        // if a mixed build falls back after failing to open X11.
+        if (!options->FinderWallpaper()
+#ifdef HAVE_LIBX11
+            && options->DisplayMode() == ROOT
+#else
+            && options->DisplayMode() != OUTPUT
+#endif
             && options->RayleighFile().empty())
             xpExit("AppKit wallpaper does not support -fork. "
                    "Run in the foreground or use the Finder backend.\n",
@@ -236,7 +244,7 @@ main(int argc, char **argv)
 
         if (published)
             ++times_run;
-        else if (options->NumTimes() > 0 || origin_file)
+        else if (options->NumTimes() > 0 || (origin_file && !options->InterpolateOriginFile()))
         {
             result = EXIT_FAILURE;
             break;

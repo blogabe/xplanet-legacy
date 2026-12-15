@@ -55,15 +55,40 @@ run()
     fi
 }
 
-for backend in appkit finder; do
+backend=appkit
+: > "$scratch/trace"
+run 1 -wallpaper_backend invalid
+grep -Fq 'expects appkit or finder' "$scratch/log"
+test ! -s "$scratch/trace"
+run 1 -wallpaper_backend appkit -fork
+grep -Fq 'does not support -fork' "$scratch/log"
+test ! -s "$scratch/trace"
+
+cat > "$scratch/origin" <<'EOF'
+20261125.110000 5 0 0
+20261125.130000 5 0 1
+EOF
+for mode in appkit finder default interpolated; do
+    backend=$mode
+    case "$mode" in
+        default) backend=finder ;;
+        interpolated) backend=appkit ;;
+    esac
     case "$backend" in
         appkit) diagnostic='AppKit: test publish refusal' ;;
         finder) diagnostic='Finder error -1743' ;;
     esac
     set -- -searchdir "$assets" -target earth -projection rectangular \
         -date 20261125.120000 -geometry 160x80 -tmpdir "$scratch/staging" \
-        -wallpaper_backend "$backend" -wait 1 \
+        -wait 1 \
         -post_command 'printf "%s\n" hook >> "$XPLANET_TEST_WALLPAPER_TRACE"'
+
+    if [ "$mode" != default ]; then
+        set -- "$@" -wallpaper_backend "$backend"
+    fi
+    if [ "$mode" = interpolated ]; then
+        set -- "$@" -origin earth -origin_file "$scratch/origin" -interpolate_origin_file
+    fi
 
     : > "$scratch/trace"
     run 1 "$@" -num_times 1

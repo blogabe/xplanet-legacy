@@ -22,7 +22,7 @@ extern "C" {
     int SetWallpaperWithAppKit(const char *file, char *failure, size_t capacity);
 }
 
-DisplayMacAqua::DisplayMacAqua(const int tr) : DisplayBase(tr)
+DisplayMacAqua::DisplayMacAqua(const int tr) : DisplayBase(tr), published_(false)
 {
     fullWidth_ = static_cast<int> (CGDisplayPixelsWide(kCGDirectMainDisplay));
     fullHeight_ = static_cast<int> (CGDisplayPixelsHigh(kCGDirectMainDisplay));
@@ -31,6 +31,10 @@ DisplayMacAqua::DisplayMacAqua(const int tr) : DisplayBase(tr)
         xpExit("Can't set Aqua display\n", __FILE__, __LINE__);
 
     Options *options = Options::getInstance();
+    if (!options->FinderWallpaper() && options->Fork())
+        xpExit("AppKit wallpaper does not support -fork. "
+               "Run in the foreground or use the Finder backend.\n",
+               __FILE__, __LINE__);
     switch (options->DisplayMode())
     {
     case WINDOW:
@@ -123,7 +127,7 @@ DisplayMacAqua::renderImage(PlanetProperties *planetProperties[])
     }
 
     const bool useFinder = options->FinderWallpaper();
-    char failure[512] = {};
+    char failure[512] = {0};
     const OSStatus status = useFinder
         ? SetDesktopPictureFromCharString(output.c_str()) : noErr;
     const bool published = useFinder ? status == noErr
