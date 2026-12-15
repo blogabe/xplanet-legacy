@@ -53,7 +53,7 @@ loadRGB(Image *&image, const unsigned char *&rgb, string &imageFile,
         ostringstream errStr;
         errStr << "Can't load map file " << imageFile << "\n";
         xpWarn(errStr.str(), __FILE__, __LINE__);
-        if (located && unreadableMap.empty()) unreadableMap = imageFile;
+        if (unreadableMap.empty()) unreadableMap = imageFile;
     }
 }
 
@@ -143,6 +143,7 @@ createMap(const double sLat, const double sLon,
             if (planetProperties->SSECMap())
             {
                 loadSSEC(cloud, cloudRGB, imageFile, imageWidth, imageHeight);
+                if (cloudRGB == NULL && unreadableMap.empty()) unreadableMap = imageFile;
             }
             else
             {

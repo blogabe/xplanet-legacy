@@ -33,13 +33,13 @@ extern void
 drawMultipleBodies(DisplayBase *display, Planet *target,
                    const double upX, const double upY, const double upZ, 
                    map<double, Planet *> &planetsFromSunMap,
-                   PlanetProperties *planetProperties[], string &unreadableMap);
+                   PlanetProperties *planetProperties[], string &unreadableMap, bool &outputMapFailed);
 
 extern void
 drawProjection(DisplayBase *display, Planet *target,
                const double upX, const double upY, const double upZ, 
                map<double, Planet *> &planetsFromSunMap,
-               PlanetProperties *planetProperties, string &unreadableMap);
+               PlanetProperties *planetProperties, string &unreadableMap, bool &outputMapFailed);
 
 extern void
 readConfigFile(string configFile, PlanetProperties *planetProperties[]);
@@ -206,24 +206,25 @@ main(int argc, char **argv)
         // Initialize display device
         DisplayBase *display = getDisplay(times_run);
         string unreadableMap;
+        bool outputMapFailed = false;
 
         if (options->ProjectionMode() == MULTIPLE)
         {
             drawMultipleBodies(display, target, 
                                upX, upY, upZ, 
                                planetsFromSunMap,
-                               planetProperties, unreadableMap);
+                               planetProperties, unreadableMap, outputMapFailed);
         }
         else
         {
             drawProjection(display, target, 
                            upX, upY, upZ, 
                            planetsFromSunMap,
-                           planetProperties[target->Index()], unreadableMap);
+                           planetProperties[target->Index()], unreadableMap, outputMapFailed);
         }
 
-        if (unreadableMap.empty()) display->renderImage(planetProperties);
-        const bool framePublished = unreadableMap.empty() && display->framePublished();
+        if (unreadableMap.empty() && !outputMapFailed) display->renderImage(planetProperties);
+        const bool framePublished = unreadableMap.empty() && !outputMapFailed && display->framePublished();
         delete display;
 
         destroyPlanetMap();
@@ -233,7 +234,10 @@ main(int argc, char **argv)
             if (!unreadableMap.empty())
                 xpWarn("Cannot read map " + unreadableMap + "; frame not published.\n",
                        __FILE__, __LINE__);
-            if (options->NumTimes() > 0 || origin_file)
+            if (outputMapFailed)
+                xpWarn("Cannot write requested output map; frame not published.\n",
+                       __FILE__, __LINE__);
+            if (options->NumTimes() > 0 || (origin_file && !options->InterpolateOriginFile()))
             {
                 result = EXIT_FAILURE;
                 break;
