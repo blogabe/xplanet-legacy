@@ -370,7 +370,7 @@ parseRenderDate(const string &date, double &julianDay)
     const size_t end = dot == string::npos ? date.size() : dot;
     const size_t first = !date.empty() && date[0] == '-' ? 1 : 0;
     if (end != first + 8) return false;
-    if (dot != string::npos && (date.size() == dot + 1 || date.size() - dot - 1 > 6))
+    if (dot != string::npos && date.size() - dot - 1 != 6)
         return false;
     for (size_t i = first; i < date.size(); ++i)
         if (i != dot && (date[i] < '0' || date[i] > '9')) return false;
@@ -715,6 +715,7 @@ strftimeUTF8(string &timeString)
 
     if (timeString.size() >= sizeof(utf8) || local == NULL)
     {
+        xpWarn("Date label format is too long or time is unavailable.\n", __FILE__, __LINE__);
         timeString.clear();
         return;
     }
@@ -723,6 +724,7 @@ strftimeUTF8(string &timeString)
         || strftime(native, sizeof(native), format, local) == 0
         || !convertEncoding(false, native, utf8))
     {
+        xpWarn("Could not format or convert the date label.\n", __FILE__, __LINE__);
         timeString.clear();
         return;
     }

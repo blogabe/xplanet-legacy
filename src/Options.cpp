@@ -44,7 +44,8 @@ printVersion();
 static size_t
 outputSuffix(const string &name)
 {
-    const size_t base = name.rfind('/') + 1;
+    const size_t slash = name.rfind('/');
+    const size_t base = slash == string::npos ? 0 : slash + 1;
     const size_t dot = name.rfind('.');
     return dot != string::npos && dot > base ? dot : string::npos;
 }
@@ -220,7 +221,6 @@ Options::parseArgs(int argc, char **argv)
             {"fontsize",       required_argument, NULL, FONTSIZE},
             {"fork",           no_argument,       NULL, FORK},
             {"fov",            required_argument, NULL, FOV},
-            {"help",           no_argument,       NULL, HELP},
             {"geometry",       required_argument, NULL, GEOMETRY},
             {"glare",          required_argument, NULL, GLARE},
             {"gmtlabel",       no_argument,       NULL, UTCLABEL},
@@ -405,8 +405,9 @@ Options::parseArgs(int argc, char **argv)
         break;
         case GLARE:
         { 
-            double g;
-            if (sscanf(optarg, "%lf", &g) != 1 || !std::isfinite(g) || g < 0)
+            char *end;
+            const double g = strtod(optarg, &end);
+            if (end == optarg || *end != '\0' || !std::isfinite(g) || g < 0)
                 xpExit("Invalid -glare; expected a nonnegative number.\n", __FILE__, __LINE__);
             glare_ = g;
         }
@@ -965,10 +966,10 @@ Options::parseArgs(int argc, char **argv)
         }
         break;
         case XYZFILE:
-            xpExit("-XYZ_file is unavailable; use -origin_file for observer paths.\n",
-                   __FILE__, __LINE__);
-            break;
-        case HELP:
+            XYZFile_ = optarg;
+            /* Legacy handling falls through to the option listing. */
+        default:
+        case UNKNOWN:
         {
             cout << "Valid options to Xplanet are:\n";
             unsigned int i = 0;
@@ -983,10 +984,6 @@ Options::parseArgs(int argc, char **argv)
             exit(EXIT_SUCCESS);
         }
         break;
-        default:
-        case UNKNOWN:
-            xpExit("Invalid option or missing argument. See -help.\n", __FILE__, __LINE__);
-            break;
         }
     }
 

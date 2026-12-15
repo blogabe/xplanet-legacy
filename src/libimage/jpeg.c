@@ -69,10 +69,22 @@ jpeg_read_message(j_common_ptr cinfo, int level)
     jpeg_codec_failed(cinfo);
 }
 
+static void
+jpeg_read_progress(j_common_ptr cinfo)
+{
+    const j_decompress_ptr codec = (j_decompress_ptr) cinfo;
+    if (codec->input_scan_number > 256)
+    {
+        fprintf(stderr, "JPEG map exceeds the input scan limit.\n");
+        longjmp(((struct jpeg_error_bridge *) cinfo->err)->jump, 1);
+    }
+}
+
 struct jpeg_input
 {
     struct jpeg_decompress_struct codec;
     struct jpeg_error_bridge error;
+    struct jpeg_progress_mgr progress;
     unsigned char *pixels;
 };
 
@@ -87,6 +99,8 @@ decode_jpeg(FILE *file, struct jpeg_input *input, int *width, int *height)
 
     jpeg_create_decompress(codec);
     jpeg_stdio_src(codec, file);
+    input->progress.progress_monitor = jpeg_read_progress;
+    codec->progress = &input->progress;
     if (jpeg_read_header(codec, TRUE) != JPEG_HEADER_OK) return 0;
     if (codec->jpeg_color_space == JCS_CMYK || codec->jpeg_color_space == JCS_YCCK)
     {

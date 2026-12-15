@@ -62,11 +62,13 @@ setOriginXYZFromFile(const vector<LBRPoint> &originVector,
     if (!options->DynamicOrigin().empty())
     {
         LBRPoint originPoint;
-        readDynamicOrigin(options->DynamicOrigin(), originPoint);
-        options->Range(originPoint.radius);
-        options->Latitude(originPoint.latitude);
-        options->Longitude(originPoint.longitude);
-        options->LocalTime(originPoint.localTime);
+        if (readDynamicOrigin(options->DynamicOrigin(), originPoint))
+        {
+            options->Range(originPoint.radius);
+            options->Latitude(originPoint.latitude);
+            options->Longitude(originPoint.longitude);
+            options->LocalTime(originPoint.localTime);
+        }
     }
 }
 

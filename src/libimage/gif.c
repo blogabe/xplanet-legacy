@@ -82,6 +82,10 @@ read_gif(const char *filename, int *width, int *height, unsigned char **rgb,
     unsigned char *pixels = NULL;
     GifPixelType *row = NULL;
     int found_image = 0, ok = 0;
+    /* Bound accumulated decoding work independently of the canvas size. */
+    const uint64_t pixel_budget = UINT64_C(1024) * 1024 * 1024;
+    uint64_t decoded_pixels = 0;
+    unsigned frame_count = 0, extension_blocks = 0;
     if (!image_read_area(w, h, 3, "GIF", &area)) goto cleanup;
     const int step = exact_gif_step(w, h, target_width, target_height);
     const int output_w = w / step, output_h = h / step;
@@ -94,12 +98,17 @@ read_gif(const char *filename, int *width, int *height, unsigned char **rgb,
         if (DGifGetRecordType(gif, &record) == GIF_ERROR) goto cleanup;
         if (record == IMAGE_DESC_RECORD_TYPE)
         {
-            if (DGifGetImageDesc(gif) == GIF_ERROR) goto cleanup;
+            if (++frame_count > 4096 || DGifGetImageDesc(gif) == GIF_ERROR)
+                goto cleanup;
             const GifImageDesc *frame = &gif->Image;
             if (frame->Left < 0 || frame->Top < 0 ||
                 frame->Width <= 0 || frame->Height <= 0 ||
                 frame->Width > w - frame->Left || frame->Height > h - frame->Top)
                 goto cleanup;
+
+            const uint64_t frame_pixels = (uint64_t) frame->Width * frame->Height;
+            if (frame_pixels > pixel_budget - decoded_pixels) goto cleanup;
+            decoded_pixels += frame_pixels;
 
             const ColorMapObject *map = frame->ColorMap != NULL ? frame->ColorMap : global;
             if (map == NULL || map->Colors == NULL || map->ColorCount <= 0)
@@ -157,10 +166,12 @@ read_gif(const char *filename, int *width, int *height, unsigned char **rgb,
         {
             int code;
             GifByteType *extension;
-            if (DGifGetExtension(gif, &code, &extension) == GIF_ERROR)
+            if (++extension_blocks > 65536 ||
+                DGifGetExtension(gif, &code, &extension) == GIF_ERROR)
                 goto cleanup;
             while (extension != NULL)
-                if (DGifGetExtensionNext(gif, &extension) == GIF_ERROR) goto cleanup;
+                if (++extension_blocks > 65536 ||
+                    DGifGetExtensionNext(gif, &extension) == GIF_ERROR) goto cleanup;
         }
     } while (record != TERMINATE_RECORD_TYPE);
     ok = found_image;

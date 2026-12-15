@@ -16,7 +16,7 @@ struct LBRPoint
 extern void
 readOriginFile(std::string filename, std::vector<LBRPoint> &originMap, bool interpolate);
 
-extern void
+extern bool
 readDynamicOrigin(std::string filename, LBRPoint &originPoint);
 
 extern void interpolateOriginFile(const double julianDay,

@@ -83,6 +83,10 @@ read_pnm(const char *filename, int *width, int *height, unsigned char **rgb)
 {
     FILE *file = fopen(filename, "rb");
     if (file == NULL) return 0;
+    int argc = 1;
+    char program[] = "xplanet";
+    char *argv[] = { program, NULL };
+    pnm_init(&argc, argv);
     struct pnm_input input = { NULL, NULL };
     const int ok = decode_pnm(file, &input, width, height);
     pm_setjmpbuf(NULL);

@@ -563,8 +563,8 @@ readConfig(const char *line, PlanetProperties *planetProperties[], const string 
             break;
         case SHADE:
         {
-            double s;
-            if (!readConfigNumber(returnString, s) || std::trunc(s) != s)
+            int s;
+            if (!readConfigInteger(returnString, s))
             {
                 numericWarning(location, "shade");
                 break;

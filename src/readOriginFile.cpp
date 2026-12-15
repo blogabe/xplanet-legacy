@@ -34,12 +34,15 @@ interpolateCircular(double x0, double x1,
 }
 
 static bool
-parseOriginRecord(const string &line, LBRPoint &point, bool requirePosition)
+parseOriginRecord(const string &line, LBRPoint &point, bool requirePosition,
+                  bool useTime)
 {
     istringstream fields(line.substr(0, line.find('#')));
     fields.imbue(locale::classic());
     string date;
-    if (!(fields >> date) || !parseRenderDate(date, point.time)) return false;
+    point.time = 0;
+    if (!(fields >> date) || (useTime && !parseRenderDate(date, point.time)))
+        return false;
     point.radius = point.latitude = point.longitude = 0;
     point.localTime = -1;
     fields >> ws;
@@ -65,13 +68,15 @@ parseOriginRecord(const string &line, LBRPoint &point, bool requirePosition)
     return true;
 }
 
-static void
+static bool
 readOriginRecords(string filename, vector<LBRPoint> &points,
-                  bool increasingTime, bool requirePosition)
+                  bool increasingTime, bool requirePosition,
+                  LBRPoint *latest)
 {
     if (!findFile(filename, "origin"))
         xpExit("Can't open origin file " + filename + "\n", __FILE__, __LINE__);
     ifstream file(filename.c_str());
+    bool found = false;
 
     char line[4096];
     size_t lineNumber = 0;
@@ -93,7 +98,7 @@ readOriginRecords(string filename, vector<LBRPoint> &points,
         const size_t start = content.find_first_not_of(" \t\r");
         if (start == string::npos || content[start] == '#') continue;
         LBRPoint point;
-        if (!parseOriginRecord(content, point, requirePosition)
+        if (!parseOriginRecord(content, point, requirePosition, latest == NULL)
             || (increasingTime && !points.empty() && point.time <= points.back().time))
         {
             ostringstream message;
@@ -101,25 +106,27 @@ readOriginRecords(string filename, vector<LBRPoint> &points,
             xpWarn(message.str(), __FILE__, __LINE__);
             continue;
         }
-        points.push_back(point);
+        if (latest) *latest = point;
+        else points.push_back(point);
+        found = true;
     }
 
-    if (points.empty())
+    if (!found && latest == NULL)
         xpExit("No usable records in origin file " + filename + "\n", __FILE__, __LINE__);
+    return found;
 }
 
 void
 readOriginFile(string filename, vector<LBRPoint> &originVector, bool interpolate)
 {
-    readOriginRecords(filename, originVector, interpolate, interpolate);
+    readOriginRecords(filename, originVector, interpolate, interpolate, NULL);
 }
 
-void
+bool
 readDynamicOrigin(string filename, LBRPoint &originPoint)
 {
     vector<LBRPoint> points;
-    readOriginRecords(filename, points, false, true);
-    originPoint = points.back();
+    return readOriginRecords(filename, points, false, true, &originPoint);
 }
 
 void

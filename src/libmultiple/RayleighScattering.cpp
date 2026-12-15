@@ -336,7 +336,7 @@ RayleighScattering::readConfigFile(string configFile)
     char line[MAX_LINE_LENGTH];
 
     vector<double> values;
-    if (!readBlock(inFile, "INCIDENCE %d", values))
+    if (!readBlock(inFile, "INCIDENCE", values))
     {
         ostringstream errStr;
         errStr << "INCIDENCE block not found in " << configFile << "\n";
@@ -346,7 +346,7 @@ RayleighScattering::readConfigFile(string configFile)
     for (unsigned int ii = 0; ii < values.size(); ii++)
         incidence_.push_back(values[ii] * deg_to_rad);
 
-    if (!readBlock(inFile, "EMISSION %d", values))
+    if (!readBlock(inFile, "EMISSION", values))
     {
         ostringstream errStr;
         errStr << "EMISSION block not found in " << configFile << "\n";
@@ -356,7 +356,7 @@ RayleighScattering::readConfigFile(string configFile)
     for (unsigned int ii = 0; ii < values.size(); ii++)
         emission_.push_back(values[ii] * deg_to_rad);
 
-    if (!readBlock(inFile, "TANGENT_HEIGHT %d", values))
+    if (!readBlock(inFile, "TANGENT_HEIGHT", values))
     {
         ostringstream errStr;
         errStr << "TANGENT_HEIGHT block not found in " << configFile << "\n";
@@ -409,7 +409,7 @@ RayleighScattering::readConfigFile(string configFile)
     }
 
     // remaining parameters are only required for table generation
-    readBlock(inFile, "WAVELENGTHS %d", values);
+    readBlock(inFile, "WAVELENGTHS", values);
     lambda_.clear();
     for (unsigned int ii = 0; ii < values.size(); ii++)
         lambda_.push_back(values[ii] * 1e-9);
@@ -448,13 +448,23 @@ RayleighScattering::readBlock(ifstream &inFile,
         if (static_cast<unsigned int> (i) > strlen(line)) continue;
         if (isEndOfLine(line[i])) continue;
 
+        istringstream header(line + i);
+        string keyword;
         int size;
-        if (sscanf(line, format, &size) == 0) break;
+        if (!(header >> keyword >> size) || keyword != format
+            || size <= 0 || size > 65536)
+            return false;
+        header >> ws;
+        if (!header.eof()) return false;
 
-        for (int ii = 0; ii < size; ii++) 
+        for (int ii = 0; ii < size; ii++)
         {
             double thisValue;
-            inFile >> thisValue;
+            if (!(inFile >> thisValue) || !isfinite(thisValue))
+            {
+                values.clear();
+                return false;
+            }
             values.push_back(thisValue);
         }
         return true;
