@@ -491,19 +491,6 @@ SortCmpRtn(const void *Entry1,
        (*((QuantizedColorType **) Entry2))->RGB[SortRGBAxis];
 }
 
-/******************************************************************************
-* Close output file (if open), and exit.
-******************************************************************************/
-static void QuitGifError(GifFileType *GifFile)
-{
-    fprintf(stderr, "Error writing GIF file\n");
-#if GIFLIB_MAJOR >= 5
-    if (GifFile != NULL) EGifCloseFile(GifFile, NULL);
-#else
-    if (GifFile != NULL) EGifCloseFile(GifFile);
-#endif
-}
-
 static int
 write_gif_bytes(GifFileType *gif, const GifByteType *bytes, int count)
 {

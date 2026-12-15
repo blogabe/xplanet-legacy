@@ -124,7 +124,7 @@ write_pnm(FILE *outfile, int width, int height, unsigned char *rgb,
             else if (format == PGM_TYPE)
                 PNM_ASSIGN1(row[j], avg);
             else
-                PNM_ASSIGN(row[j], pixel[0], pixel[1], pixel[2]);
+                PPM_ASSIGN(row[j], pixel[0], pixel[1], pixel[2]);
         }
         pnm_writepnmrow(outfile, row, width, maxval, format, forceplain);
     }

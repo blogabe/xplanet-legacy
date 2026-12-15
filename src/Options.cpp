@@ -44,8 +44,7 @@ printVersion();
 static size_t
 outputSuffix(const string &name)
 {
-    const size_t slash = name.rfind('/');
-    const size_t base = slash == string::npos ? 0 : slash + 1;
+    const size_t base = outputBasenameStart(name);
     const size_t dot = name.rfind('.');
     return dot != string::npos && dot > base ? dot : string::npos;
 }
@@ -628,7 +627,7 @@ Options::parseArgs(int argc, char **argv)
             // fall through to OUTPUT block
         case OUTPUT:
             outputBase_ = optarg;
-            if (outputBase_.empty() || outputBase_[outputBase_.size() - 1] == '/')
+            if (outputBasenameStart(outputBase_) == outputBase_.size())
                 xpExit("Expected an image filename for -output.\n", __FILE__, __LINE__);
             if (outputSuffix(outputBase_) == string::npos)
             {
@@ -647,7 +646,7 @@ Options::parseArgs(int argc, char **argv)
         case OUTPUT_MAP_RECT:
         {
             string base = optarg;
-            if (base.empty() || base[base.size() - 1] == '/')
+            if (outputBasenameStart(base) == base.size())
                 xpExit("Expected an image filename for -output_map.\n", __FILE__, __LINE__);
             string ext = defaultMapExt;
             if (outputSuffix(base) != string::npos)

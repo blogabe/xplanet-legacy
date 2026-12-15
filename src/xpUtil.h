@@ -27,6 +27,16 @@ RecordStatus readBoundedRecord(std::istream &input, char *line, size_t size,
 bool nextAnnotationRecord(std::istream &input, char *line, size_t size,
                           const std::string &path, size_t &number);
 
+inline std::string::size_type outputBasenameStart(const std::string &path)
+{
+#if defined(__CYGWIN__) || defined(_WIN32)
+    const std::string::size_type slash = path.find_last_of("/\\");
+#else
+    const std::string::size_type slash = path.rfind('/');
+#endif
+    return slash == std::string::npos ? 0 : slash + 1;
+}
+
 extern void cross(const double a[3], const double b[3], double c[3]);
 
 extern double dot(const double A0, const double A1, const double A2, 

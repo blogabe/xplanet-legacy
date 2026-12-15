@@ -10,6 +10,7 @@
 using namespace std;
 
 #include "config.h"
+#include "xpUtil.h"
 
 extern "C"
 {
@@ -99,8 +100,7 @@ WriteImage(const char *filename, const int width, const int height,
         return false;
 
     const string path(filename);
-    const size_t slash = path.rfind('/');
-    const size_t base = slash == string::npos ? 0 : slash + 1;
+    const size_t base = outputBasenameStart(path);
     const size_t dot = path.rfind('.');
     string extension;
     if (dot != string::npos && dot >= base) extension = path.substr(dot);
