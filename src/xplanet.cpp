@@ -1,6 +1,7 @@
 #include <cerrno>
 #include <clocale>
 #include <cstdio>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -76,6 +77,8 @@ void initFramePipe(Options &options, const char *canvas)
         xpExit("Cannot initialize the --frame-pipe channel.\n", __FILE__, __LINE__);
     FILE *stream = fdopen(fd, "wb");
     if (!stream) xpExit("Cannot open the --frame-pipe channel.\n", __FILE__, __LINE__);
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR)
+        xpExit("Cannot configure the --frame-pipe signal handling.\n", __FILE__, __LINE__);
     options.FramePipe(stream, static_cast<int>(w), static_cast<int>(h));
 }
 }

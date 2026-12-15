@@ -89,6 +89,29 @@ with tempfile.TemporaryDirectory(prefix="xplanet-frame-pipe.") as scratch:
         assert rejected.returncode != 0, extra
         assert not rejected.stdout, extra
     assert not list(Path(scratch).iterdir())
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    with os.fdopen(write_end, "wb") as sink:
+        failed_write = subprocess.run(
+            [renderer, "--frame-pipe", "160x80", *args], cwd=scratch,
+            env=env, stdout=sink, stderr=subprocess.PIPE, timeout=30,
+        )
+    assert failed_write.returncode > 0, failed_write
+    assert b"Cannot write the --frame-pipe PNG" in failed_write.stderr
+    assert not list(Path(scratch).iterdir())
+    satdir = Path(scratch, "satellites")
+    satdir.mkdir()
+    Path(satdir, "frameside.tle").write_bytes(Path(assets, "satellites", "iss.tle").read_bytes())
+    Path(satdir, "frameside").write_text(
+        "25544 trail={ground,0,1,1} trail_output=unexpected.trace\n"
+    )
+    config = Path(scratch, "frame.conf")
+    config.write_text("[earth]\nsatellite_file=frameside\n")
+    side_effect = run("--frame-pipe", "160x80", *args, "-searchdir", scratch,
+                      "-config", str(config))
+    assert side_effect.returncode > 0, side_effect
+    assert b"trail_output is not available" in side_effect.stderr
+    assert not side_effect.stdout and not Path(scratch, "unexpected.trace").exists()
     normal = run(*args, "-geometry", "160x80", "-num_times", "1",
                  "-output", "file.png")
     assert normal.returncode == 0, normal.stderr

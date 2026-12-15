@@ -320,6 +320,9 @@ Options::parseArgs(int argc, char **argv)
         if (FramePipe())
         {
             // A frame request is one render with no output files or hooks.
+            if (this_option == UNKNOWN)
+                xpExit("Unknown option or missing argument for --frame-pipe.\n",
+                       __FILE__, __LINE__);
             switch (this_option)
             {
             case FORK: case OUTPUT: case OUTPUT_MAP_RECT: case OUTPUT_START_INDEX:
@@ -328,7 +331,7 @@ Options::parseArgs(int argc, char **argv)
             case INTERPOLATE_ORIGIN_FILE: case MAKECLOUDMAPS: case MARKER_BOUNDS:
             case RAYLEIGH_FILE: case WINDOW: case WINDOWTITLE: case XWINID:
             case VROOT: case VERSIONNUMBER: case HIBERNATE:
-            case IDLEWAIT: case EPHEMERIS: case WAIT: case XYZFILE: case UNKNOWN:
+            case IDLEWAIT: case EPHEMERIS: case WAIT: case XYZFILE:
                 xpExit(string("Option is not available in --frame-pipe: -")
                        + long_options[option_index].name + ".\n", __FILE__, __LINE__);
                 break;
