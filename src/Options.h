@@ -190,8 +190,8 @@ class Options
  private:
 
     static Options *instance_;
-    std::FILE *framePipe_ = nullptr;
-    int frameWidth_ = 0, frameHeight_ = 0;
+    std::FILE *framePipe_;
+    int frameWidth_, frameHeight_;
 
     std::vector<std::string> arcFiles_;
     double arcSpacing_;

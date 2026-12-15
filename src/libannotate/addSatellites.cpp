@@ -222,6 +222,9 @@ readSatelliteFile(const char *line, Planet *planet,
             name.assign(returnString);
             break;
         case OUTPUT:
+            if (options->FramePipe())
+                xpExit("trail_output is not available with --frame-pipe.\n",
+                       __FILE__, __LINE__);
             outputFile.open(returnString, ios::app);
             if (outputFile.fail())
             {

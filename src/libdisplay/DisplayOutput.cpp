@@ -98,10 +98,10 @@ public:
             width_ = options->getWidth();
             height_ = options->getHeight();
             if (width_ <= 0 || height_ <= 0 || width_ > 32768 || height_ > 32768
-                || static_cast<long long>(width_) * height_ > 24000000
+                || width_ > 24000000 / height_
                 || options->getWindowX() < -32768 || options->getWindowX() > 32768
                 || options->getWindowY() < -32768 || options->getWindowY() > 32768)
-                xpExit("Desktop frame geometry exceeds the supported limits.\n",
+                xpExit("--frame-pipe geometry exceeds the supported limits.\n",
                        __FILE__, __LINE__);
         }
         else
@@ -118,7 +118,7 @@ public:
         allocateRGBData();
     }
 
-    void renderImage(PlanetProperties *planetProperties[]) override
+    void renderImage(PlanetProperties *planetProperties[])
     {
         drawLabel(planetProperties);
         Options *options = Options::getInstance();
@@ -127,7 +127,7 @@ public:
         if (options->GeometrySelected())
         {
             canvas.resize(3 * fullWidth_ * fullHeight_);
-            SetBackground(fullWidth_, fullHeight_, canvas.data());
+            SetBackground(fullWidth_, fullHeight_, &canvas[0]);
             int x = options->getWindowX();
             int y = options->getWindowY();
             if (options->GeometryMask() & XNegative) x += fullWidth_ - width_;
@@ -140,16 +140,18 @@ public:
             for (int row = top; row < bottom && left < right; ++row)
             {
                 const unsigned char *src = rgb_data + 3 * ((row - y) * width_ + left - x);
-                unsigned char *dst = canvas.data() + 3 * (row * fullWidth_ + left);
+                unsigned char *dst = &canvas[0] + 3 * (row * fullWidth_ + left);
                 memcpy(dst, src, 3 * (right - left));
             }
-            pixels = canvas.data();
+            pixels = &canvas[0];
         }
 
         FILE *stream = options->FramePipe();
-        if (!write_png(stream, fullWidth_, fullHeight_, pixels, nullptr)
-            || fflush(stream) != 0 || ferror(stream))
-            xpExit("Cannot write the desktop frame.\n", __FILE__, __LINE__);
+        const bool wrote = write_png(stream, fullWidth_, fullHeight_, pixels, NULL) != 0;
+        const bool flushed = fflush(stream) == 0 && !ferror(stream);
+        const bool closed = fclose(stream) == 0;
+        if (!wrote || !flushed || !closed)
+            xpExit("Cannot write the --frame-pipe PNG.\n", __FILE__, __LINE__);
     }
 };
 }

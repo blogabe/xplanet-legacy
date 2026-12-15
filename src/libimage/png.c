@@ -178,23 +178,37 @@ write_png(FILE *outfile, int width, int height, unsigned char *rgb,
     png_structp png_ptr;
     png_infop info_ptr;
     png_bytep row_ptr;
+    unsigned char * const rgba = alpha == NULL ? NULL : malloc(4 * (size_t)width * (size_t)height);
 
     int i;
+
+    if (alpha != NULL && rgba == NULL) return(0);
 
     png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, 
                                       (png_voidp) NULL, 
                                       (png_error_ptr) NULL, 
                                       (png_error_ptr) NULL);
 
-    if (!png_ptr) return(0);
+    if (!png_ptr)
+    {
+        free(rgba);
+        return(0);
+    }
   
     info_ptr = png_create_info_struct(png_ptr);
     if (!info_ptr)
     {
         png_destroy_write_struct(&png_ptr, (png_infopp) NULL);
+        free(rgba);
         return(0);
     }
   
+    if (setjmp(png_jmpbuf(png_ptr)))
+    {
+        png_destroy_write_struct(&png_ptr, &info_ptr);
+        free(rgba);
+        return(0);
+    }
     png_init_io(png_ptr, outfile);
 
     if (alpha == NULL)
@@ -217,7 +231,6 @@ write_png(FILE *outfile, int width, int height, unsigned char *rgb,
         int irgba = 0;
 
         int area = width * height;
-        unsigned char *rgba = malloc(4 * area);
 
         png_set_IHDR(png_ptr, info_ptr, width, height, 8, 
                      PNG_COLOR_TYPE_RGB_ALPHA,
@@ -240,11 +253,11 @@ write_png(FILE *outfile, int width, int height, unsigned char *rgb,
             png_write_rows(png_ptr, &row_ptr, 1);
         }
 
-        free(rgba);
     }
 
     png_write_end(png_ptr, info_ptr);
     png_destroy_write_struct(&png_ptr, &info_ptr);
 
+    free(rgba);
     return(1);
 }
