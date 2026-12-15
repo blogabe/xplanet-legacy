@@ -7,6 +7,23 @@ AM_CONFIG_HEADER(config.h)
 
 AC_PROG_CC
 AC_PROG_CXX
+
+dnl The bounded input readers rely on C99 and C++11 language features.
+AC_LANG_PUSH([C])
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 199901L
+#error C99 is required
+#endif
+]], [[]])], [], [AC_MSG_ERROR([A C99 or newer compiler mode is required])])
+AC_LANG_POP([C])
+AC_LANG_PUSH([C++])
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#if !defined(__cplusplus) || __cplusplus < 201103L
+#error C++11 is required
+#endif
+]], [[]])], [], [AC_MSG_ERROR([A C++11 or newer compiler mode is required])])
+AC_LANG_POP([C++])
+
 AC_PROG_RANLIB
 
 AM_CONDITIONAL([am__fastdepOBJC], false)
@@ -102,6 +119,7 @@ AC_ARG_WITH(map-extension, [  --with-map-extension=EXTENSION
 			  mapext="$withval", mapext="jpg")
 AC_SUBST(mapext)
 
+AC_CHECK_FUNCS([setenv], [], [AC_MSG_ERROR([setenv is required for scoped time zones])])
 AC_CHECK_FUNCS(unsetenv)
 AC_CHECK_FUNCS(timegm)
 
