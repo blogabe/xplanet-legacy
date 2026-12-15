@@ -81,4 +81,8 @@ printVersion()
 #ifdef HAVE_CSPICE
     cout << "\t" << tkvrsn_c( "TOOLKIT" ) << endl;
 #endif
+#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
+    // Keep this capability line stable for consumers of --frame-pipe.
+    cout << "Frame pipe: 1" << endl;
+#endif
 }

@@ -1,6 +1,5 @@
 #include <cerrno>
 #include <cstdio>
-#include <regex>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -43,6 +42,34 @@ extern "C" {
 extern void
 printVersion();
 
+namespace
+{
+bool boundedGeometryField(const char *&cursor)
+{
+    unsigned int length = 0;
+    while (*cursor >= '0' && *cursor <= '9')
+    {
+        if (++length > 5) return false;
+        ++cursor;
+    }
+    return length != 0;
+}
+
+bool frameGeometry(const char *cursor)
+{
+    if (*cursor == '=') ++cursor;
+    if (!boundedGeometryField(cursor) || *cursor != 'x') return false;
+    ++cursor;
+    if (!boundedGeometryField(cursor)) return false;
+    for (int i = 0; i < 2 && (*cursor == '+' || *cursor == '-'); ++i)
+    {
+        ++cursor;
+        if (!boundedGeometryField(cursor)) return false;
+    }
+    return *cursor == '\0';
+}
+}
+
 Options* Options::instance_ = NULL;
 
 Options*
@@ -58,6 +85,9 @@ Options::~Options()
 }
 
 Options::Options() :
+    framePipe_(NULL),
+    frameWidth_(0),
+    frameHeight_(0),
     arcSpacing_(0.1),
     arcThickness_(1),
     background_(""),
@@ -298,8 +328,8 @@ Options::parseArgs(int argc, char **argv)
             case INTERPOLATE_ORIGIN_FILE: case MAKECLOUDMAPS: case MARKER_BOUNDS:
             case RAYLEIGH_FILE: case WINDOW: case WINDOWTITLE: case XWINID:
             case VROOT: case VERSIONNUMBER: case HIBERNATE:
-            case IDLEWAIT:
-                xpExit(string("Option is not available in desktop frame mode: -")
+            case IDLEWAIT: case EPHEMERIS: case WAIT: case XYZFILE: case UNKNOWN:
+                xpExit(string("Option is not available in --frame-pipe: -")
                        + long_options[option_index].name + ".\n", __FILE__, __LINE__);
                 break;
             default: break;
@@ -422,11 +452,10 @@ Options::parseArgs(int argc, char **argv)
         {
             if (FramePipe())
             {
-                // Validate bounded decimal fields before invoking XParseGeometry.
-                static const regex geometry(
-                    "=?(?:[0-9]{1,5})x(?:[0-9]{1,5})(?:[+-][0-9]{1,5}(?:[+-][0-9]{1,5})?)?");
-                if (!regex_match(optarg, geometry))
-                    xpExit("Invalid -geometry for desktop frame mode.\n", __FILE__, __LINE__);
+                if (!frameGeometry(optarg))
+                    xpExit("Invalid -geometry for --frame-pipe.\n", __FILE__, __LINE__);
+                windowX_ = 0;
+                windowY_ = 0;
             }
             geometryMask_ = XParseGeometry(optarg, &windowX_, &windowY_, 
                                            &width, &height);
@@ -939,11 +968,11 @@ Options::parseArgs(int argc, char **argv)
         case TIMEWARP:
             if (FramePipe())
             {
-                char *end = nullptr;
+                char *end = NULL;
                 errno = 0;
                 const double factor = strtod(optarg, &end);
                 if (errno != 0 || end == optarg || *end != '\0' || factor != 0.0)
-                    xpExit("Only -timewarp 0 is available in desktop frame mode.\n",
+                    xpExit("Only -timewarp 0 is available in --frame-pipe.\n",
                            __FILE__, __LINE__);
             }
             sscanf(optarg, "%lf", &timewarp);
@@ -965,9 +994,6 @@ Options::parseArgs(int argc, char **argv)
             break;
         case VERSIONNUMBER:
             printVersion();
-#if defined(HAVE_LIBPNG) && !defined(HAVE_CYGWIN)
-            cout << "Frame pipe: 1" << endl;
-#endif
             exit(EXIT_SUCCESS);
             break;
         case VROOT:
