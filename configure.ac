@@ -84,9 +84,7 @@ if test "$enable_desktop_layer" = yes; then
     if test "$have_png" != yes || test "$cross_compiling" != no; then
         AC_MSG_ERROR([the desktop helper requires a native macOS build with PNG support])
     fi
-    if test -z "$SWIFTC"; then
-        SWIFTC=$(command -v swiftc)
-    fi
+    AC_PATH_PROG([SWIFTC], [swiftc])
     if test -z "$SWIFTC"; then
         AC_MSG_ERROR([swiftc is required to build the desktop helper])
     fi
@@ -103,7 +101,7 @@ import zlib
 MainActor.assumeIsolated { print(NSApp as Any) }
 END_SWIFT
     swift_works=no
-    if "$SWIFTC" -target "$SWIFT_TARGET" $SWIFTFLAGS -module-cache-path conftest-desktop-cache conftest.swift -o conftest-desktop >&AS_LOG_FD 2>&1; then
+    if "$SWIFTC" -target "$SWIFT_TARGET" $SWIFTFLAGS -module-cache-path conftest-desktop-cache conftest.swift -o conftest-desktop >&AS_MESSAGE_LOG_FD 2>&1; then
         swift_works=yes
     fi
     rm -rf conftest.swift conftest-desktop conftest-desktop-cache

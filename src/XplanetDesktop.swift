@@ -99,6 +99,8 @@ final class Cancellation: @unchecked Sendable {
 struct Configuration: Sendable {
     static let usage = """
     Usage: xplanet-desktop /renderer /scene-directory cadence timeout attempt-count -- [renderer options]
+    Usage: xplanet-desktop --check-frame WIDTHxHEIGHT /renderer /scene-directory cadence timeout attempt-count -- [renderer options]
+      --check-frame validates and hashes one frame without opening a desktop window.
       cadence and timeout are in seconds; attempt-count 0 runs until stopped.
       Shows the renderer frame in a desktop-level window; does not set system wallpaper.
     """
@@ -134,7 +136,10 @@ struct Configuration: Sendable {
         let pipe = Pipe()
         let input = pipe.fileHandleForReading
         let fd = input.fileDescriptor
-        guard fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else { throw Failure("cannot configure frame pipe") }
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else {
+            throw Failure("cannot configure frame pipe")
+        }
         p.executableURL = renderer
         p.currentDirectoryURL = scene
         p.arguments = ["--frame-pipe", canvas.argument] + renderArgs
@@ -226,9 +231,13 @@ final class Layer: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard mainDisplay() != nil else { note("no screen in GUI session"); exit(1) }
         for sig in [SIGTERM, SIGINT, SIGHUP] {
-            signal(sig, SIG_IGN)
+            // A caught signal disposition resets on exec. SIG_IGN would
+            // make the child ignore the SIGTERM sent by Process.terminate().
+            signal(sig, { _ in })
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-            source.setEventHandler { [weak self] in self?.stop() }
+            source.setEventHandler { [weak self] in
+                MainActor.assumeIsolated { self?.stop() }
+            }
             source.resume()
             signals.append(source)
         }
@@ -239,7 +248,9 @@ final class Layer: NSObject, NSApplicationDelegate {
         }
         RunLoop.main.add(refreshTimer, forMode: .common)
         timer = refreshTimer
-        refresh()
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
     }
 
     private func observe(_ center: NotificationCenter, _ name: Notification.Name) {
@@ -276,6 +287,8 @@ final class Layer: NSObject, NSApplicationDelegate {
         guard !finished else { return }
         finished = true
         timer?.invalidate()
+        for source in signals { source.cancel() }
+        signals.removeAll()
         for (center, observer) in observers { center.removeObserver(observer) }
         observers.removeAll()
         cancellation.request()
@@ -294,11 +307,15 @@ final class Layer: NSObject, NSApplicationDelegate {
 
     private func refresh() {
         guard !finished, !inFlight, configuration.attempts == 0 || attempts < configuration.attempts else { return }
-        guard mainDisplay() != nil else { return }
-        let displayID = CGMainDisplayID()
+        guard let screen = mainDisplay() else { return }
+        let pixels = screen.convertRectToBacking(screen.frame).size
         let canvas: Canvas
         do {
-            canvas = try Canvas(width: CGDisplayPixelsWide(displayID), height: CGDisplayPixelsHigh(displayID))
+            guard let width = Int(exactly: pixels.width.rounded()),
+                  let height = Int(exactly: pixels.height.rounded()) else {
+                throw Failure("unsupported display pixel dimensions")
+            }
+            canvas = try Canvas(width: width, height: height)
         } catch {
             if lastFailure != "\(error)" { note("\(error)"); lastFailure = "\(error)" }
             if configuration.attempts > 0 { stop() }
@@ -313,27 +330,31 @@ final class Layer: NSObject, NSApplicationDelegate {
             let result = Result { try configuration.render(canvas: canvas, cancellation: cancellation,
                                                            recordHash: configuration.attempts > 0) }
             DispatchQueue.main.async {
-                self.inFlight = false
-                if self.finished { NSApp.stop(nil); self.wakeApp(); return }
-                switch result {
-                case .success(let frame):
-                    self.successfulFrames += 1
-                    self.lastFailure = nil
-                    self.view.image = NSImage(cgImage: frame.image, size: .zero)
-                    self.show()
-                    if let hash = frame.hash { note("presented \(attempt) \(hash)") }
-                case .failure(let error):
-                    let failure = String(describing: error)
-                    if self.lastFailure != failure || configuration.attempts > 0 {
-                        note("rejected \(attempt): \(failure)")
+                MainActor.assumeIsolated {
+                    self.inFlight = false
+                    if self.finished { NSApp.stop(nil); self.wakeApp(); return }
+                    switch result {
+                    case .success(let frame):
+                        self.successfulFrames += 1
+                        self.lastFailure = nil
+                        self.view.image = NSImage(cgImage: frame.image, size: .zero)
+                        self.show()
+                        if let hash = frame.hash { note("presented \(attempt) \(hash)") }
+                    case .failure(let error):
+                        let failure = String(describing: error)
+                        if self.lastFailure != failure || configuration.attempts > 0 {
+                            note("rejected \(attempt): \(failure)")
+                        }
+                        self.lastFailure = failure
                     }
-                    self.lastFailure = failure
-                }
-                if configuration.attempts == attempt {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500)) { self.stop() }
-                } else if self.refreshPending {
-                    self.refreshPending = false
-                    self.refresh()
+                    if configuration.attempts == attempt {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500)) {
+                            MainActor.assumeIsolated { self.stop() }
+                        }
+                    } else if self.refreshPending {
+                        self.refreshPending = false
+                        self.refresh()
+                    }
                 }
             }
         }

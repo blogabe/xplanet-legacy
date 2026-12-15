@@ -13,7 +13,9 @@ export HOME LC_ALL
 cd "$scratch/scene"
 "$renderer" -version >"$scratch/version"
 grep -qx 'Frame pipe: 1' "$scratch/version"
-"$helper" --help | grep -q '^Usage: xplanet-desktop'
+"$helper" --help >"$scratch/help"
+grep -q '^Usage: xplanet-desktop' "$scratch/help"
+grep -q ' --check-frame WIDTHxHEIGHT ' "$scratch/help"
 "$helper" --check-frame 160x80 "$renderer" "$PWD" 1 5 1 -- \
     -searchdir "$assets" -target earth -projection rectangular -date 20261125.120000 \
     >"$scratch/hash"

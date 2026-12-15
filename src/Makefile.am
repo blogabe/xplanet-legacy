@@ -87,5 +87,10 @@ uninstall-local:
 clean-local:
 	rm -rf xplanet-desktop .swift-module-cache
 xplanet-desktop: $(srcdir)/XplanetDesktop.swift Makefile
-	"$(SWIFTC)" -target "$(SWIFT_TARGET)" $(SWIFTFLAGS) -module-cache-path .swift-module-cache -O "$<" -o "$@"
+	"$(SWIFTC)" -target "$(SWIFT_TARGET)" $(SWIFTFLAGS) -module-cache-path .swift-module-cache -O "$(srcdir)/XplanetDesktop.swift" -o "$@"
+else
+all-local:
+install-exec-local:
+uninstall-local:
+clean-local:
 endif

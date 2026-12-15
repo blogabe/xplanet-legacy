@@ -4,6 +4,8 @@ The opt-in `xplanet-desktop` helper displays the renderer's PNG stream in a
 desktop-level window on the primary display. The helper never calls a
 system wallpaper setter and never writes rendered image files. It keeps the
 last complete frame if a worker fails and retries at the configured cadence.
+On Retina displays it requests a frame at backing-pixel resolution, within
+its existing 24-million-pixel limit.
 It is not a wallpaper replacement on the login screen or for every display.
 No launcher or automatic startup is installed.
 
@@ -30,5 +32,7 @@ sh tests/check-desktop-helper.sh /absolute/path/to/xplanet \
     /absolute/path/to/xplanet-desktop /absolute/path/to/share/xplanet
 ```
 
-The test exercises the actual frame reader and child timeout. It does not
+The test invokes the helper's `--check-frame WIDTHxHEIGHT` mode, which
+validates an actual frame and prints its SHA-256 without opening a window.
+It also checks child timeout. It does not
 verify desktop placement, macOS login or sleep/wake behavior.
